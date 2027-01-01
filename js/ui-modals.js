@@ -1948,6 +1948,17 @@ window.BillModals = (function () {
     let tone = initialTone || "friendly";
     const amt = Math.round(Number(amount) || 0);
     const origAmt = debt.originalAmount != null ? Math.round(Number(debt.originalAmount) || 0) : amt;
+    const bank = toM.bankCode ? U.getBank(toM.bankCode) : null;
+    const hasBank = Boolean(toM.bankCode && toM.accountNo);
+    const memo = `${U.removeDiacritics(fromM.name)} tra ${U.removeDiacritics(toM.name)} ${U.removeDiacritics(group.name)}`.replace(/[^a-zA-Z0-9 ]/g, "").slice(0, 48).trim();
+    const qrUrl = hasBank ? U.buildVietQRUrl({
+      bankCode: toM.bankCode,
+      accountNo: toM.accountNo,
+      accountName: toM.accountName || toM.name,
+      amount: amt,
+      info: memo,
+    }) : "";
+    let includeQRLink = hasBank;
 
     const buildMsg = () => U.generateDebtReminder({
       fromName: fromM.name,
@@ -1955,6 +1966,7 @@ window.BillModals = (function () {
       groupName: group.name,
       amount: amt,
       tone,
+      includeQRLink,
     });
 
     const html = `
@@ -1977,6 +1989,29 @@ window.BillModals = (function () {
           </div>
         </div>
 
+        ${hasBank && qrUrl ? `
+          <div class="qr-card" style="padding:12px;margin:0;text-align:center;">
+            <div class="fw-800 fs-sm" style="color:#0f766e;">📲 Mã VietQR gửi Zalo · ${U.escapeHTML(bank?.name || toM.bankCode)}</div>
+            <div class="fs-xs text-muted mt-1">Chuyển đúng <strong>${U.formatVND(amt)}</strong> · ND: ${U.escapeHTML(memo)}</div>
+            <img id="remind-qr-img" src="${qrUrl}" alt="Mã VietQR ${U.escapeHTML(toM.name)}" style="max-width:210px;width:100%;height:auto;border-radius:12px;margin:10px auto 8px;display:block;" onerror="this.style.display='none';document.getElementById('remind-qr-offline').style.display='block';" />
+            <div id="remind-qr-offline" style="display:none;padding:10px;background:#fef3c7;border-radius:10px;font-size:0.8rem;margin:8px 0;">
+              Chưa tải được ảnh QR (cần mạng). Bạn vẫn có thể copy tin nhắn STK bên dưới.
+            </div>
+            <div class="row-wrap" style="justify-content:center;gap:6px;margin-top:6px;">
+              <button type="button" class="btn btn-xs btn-primary" id="remind-share-qr-btn">📤 Chia sẻ ảnh QR</button>
+              <button type="button" class="btn btn-xs btn-secondary" id="remind-dl-qr-btn">⬇️ Tải ảnh QR</button>
+              <button type="button" class="btn btn-xs btn-soft" id="remind-copy-qr-btn">🔗 Copy link QR</button>
+            </div>
+            <div class="fs-xs text-muted mt-1">Mẹo trên điện thoại: nhấn giữ trực tiếp ảnh QR để Lưu/Gửi sang Zalo.</div>
+          </div>
+        ` : `
+          <div class="card" style="padding:10px 12px;background:var(--color-warning-50, #fffbeb);border:1px solid var(--color-warning-200, #fde68a);">
+            <div class="fs-xs" style="color:var(--color-warning-700, #92400e);">
+              ⚠️ <strong>${U.escapeHTML(toM.name)}</strong> chưa đủ Ngân hàng + STK nên chưa tạo được mã VietQR kèm theo. Hãy vào mục <strong>Thành viên</strong> bổ sung ngân hàng để tạo QR tự động.
+            </div>
+          </div>
+        `}
+
         <div class="form-group">
           <label class="form-label">Chọn giọng điệu nhắc khéo</label>
           <div class="segmented w-full" id="remind-tone-seg">
@@ -1987,9 +2022,16 @@ window.BillModals = (function () {
         </div>
 
         <div class="form-group">
-          <label class="form-label">Nội dung tin nhắn (có thể sửa trước khi gửi)</label>
-          <textarea class="textarea" id="remind-msg-text" style="min-height:175px;line-height:1.55;">${U.escapeHTML(buildMsg())}</textarea>
-          ${!toM.bankCode || !toM.accountNo ? `<span class="form-hint" style="color:var(--color-warning-600);">⚠️ ${U.escapeHTML(toM.name)} chưa lưu STK nên tin nhắn chưa có thông tin ngân hàng.</span>` : ""}
+          <div class="row-between" style="flex-wrap:wrap;gap:6px;margin-bottom:4px;">
+            <label class="form-label" style="margin:0;">Nội dung tin nhắn (có thể sửa trước khi gửi)</label>
+            ${hasBank && qrUrl ? `
+              <label class="row fs-xs text-muted" style="gap:5px;cursor:pointer;">
+                <input type="checkbox" id="remind-include-qr" ${includeQRLink ? "checked" : ""} />
+                Kèm link QR
+              </label>
+            ` : ""}
+          </div>
+          <textarea class="textarea" id="remind-msg-text" style="min-height:165px;line-height:1.55;">${U.escapeHTML(buildMsg())}</textarea>
         </div>
       </div>
       <div class="modal-foot">
@@ -2007,6 +2049,74 @@ window.BillModals = (function () {
         if (ta) ta.value = buildMsg();
       };
     });
+    document.getElementById("remind-include-qr")?.addEventListener("change", (e) => {
+      includeQRLink = Boolean(e.target.checked);
+      const ta = document.getElementById("remind-msg-text");
+      if (ta) ta.value = buildMsg();
+    });
+
+    const safeFileName = `vietqr-${U.removeDiacritics(toM.name).toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${amt}.png`;
+    async function loadQRBlob() {
+      const res = await fetch(qrUrl, { mode: "cors" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return await res.blob();
+    }
+
+    document.getElementById("remind-share-qr-btn")?.addEventListener("click", async () => {
+      const txt = document.getElementById("remind-msg-text")?.value || buildMsg();
+      try {
+        const blob = await loadQRBlob();
+        const file = new File([blob], safeFileName, { type: blob.type || "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: `VietQR thanh toán ${group.name}`,
+            text: txt,
+          });
+          return;
+        }
+        // Fallback: copy message + download image
+        await U.copyText(txt);
+        const dlUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = dlUrl;
+        a.download = safeFileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
+        window.BillApp.toast("Đã tải ảnh QR & copy tin nhắn — dán vào Zalo kèm ảnh nhé! ✓");
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+        await U.copyText(txt);
+        window.open(qrUrl, "_blank", "noopener");
+        window.BillApp.toast("Đã copy tin nhắn & mở ảnh QR — nhấn giữ/lưu ảnh gửi Zalo nhé!");
+      }
+    });
+
+    document.getElementById("remind-dl-qr-btn")?.addEventListener("click", async () => {
+      try {
+        const blob = await loadQRBlob();
+        const dlUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = dlUrl;
+        a.download = safeFileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
+        window.BillApp.toast("Đã tải ảnh mã VietQR ✓");
+      } catch {
+        window.open(qrUrl, "_blank", "noopener");
+        window.BillApp.toast("Đã mở ảnh QR ở tab mới — nhấn giữ để lưu ảnh nhé.");
+      }
+    });
+
+    document.getElementById("remind-copy-qr-btn")?.addEventListener("click", async () => {
+      const ok = await U.copyText(qrUrl);
+      window.BillApp.toast(ok ? "Đã copy link mã VietQR ✓" : "Không thể sao chép link QR.");
+    });
+
     document.getElementById("copy-remind-btn").onclick = async () => {
       const txt = document.getElementById("remind-msg-text")?.value || buildMsg();
       const ok = await U.copyText(txt);

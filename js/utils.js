@@ -411,7 +411,7 @@ window.BillUtils = (function () {
     return lines.join("\n");
   }
 
-  function generateDebtReminder({ fromName, toMember, groupName, amount, tone = "friendly" }) {
+  function generateDebtReminder({ fromName, toMember, groupName, amount, tone = "friendly", includeQRLink = true }) {
     const safeFrom = String(fromName || "bạn").trim() || "bạn";
     const toName = String(toMember?.name || "mình").trim() || "mình";
     const safeGroup = String(groupName || "nhóm").trim() || "nhóm";
@@ -420,6 +420,13 @@ window.BillUtils = (function () {
     const bank = toMember?.bankCode ? getBank(toMember.bankCode) : null;
     const hasBank = Boolean(toMember?.bankCode && toMember?.accountNo);
     const memo = `${removeDiacritics(safeFrom)} tra ${removeDiacritics(toName)} ${removeDiacritics(safeGroup)}`.replace(/[^a-zA-Z0-9 ]/g, "").slice(0, 48).trim();
+    const qrUrl = hasBank && includeQRLink ? buildVietQRUrl({
+      bankCode: toMember.bankCode,
+      accountNo: toMember.accountNo,
+      accountName: toMember.accountName || toName,
+      amount: amtNum,
+      info: memo,
+    }) : "";
 
     if (tone === "short") {
       const lines = [`[${safeGroup}] ${safeFrom} → ${toName}: ${amtText}`];
@@ -427,6 +434,7 @@ window.BillUtils = (function () {
         lines.push(`STK: ${bank?.name || toMember.bankCode} - ${toMember.accountNo}${toMember.accountName ? ` (${toMember.accountName})` : ""}`);
       }
       lines.push(`ND: ${memo}`);
+      if (qrUrl) lines.push(`QR: ${qrUrl}`);
       return lines.join("\n");
     }
 
@@ -441,6 +449,7 @@ window.BillUtils = (function () {
         lines.push(`• Ngân hàng: ${bank?.name || toMember.bankCode}`);
         lines.push(`• STK: ${toMember.accountNo}${toMember.accountName ? ` (${toMember.accountName})` : ""}`);
         lines.push(`• Nội dung: ${memo}`);
+        if (qrUrl) lines.push(`• Mã VietQR (đúng số tiền): ${qrUrl}`);
       }
       lines.push(``);
       lines.push(`Khi thuận tiện ${safeFrom} chuyển giúp mình nhé. Cảm ơn ${safeFrom}!`);
@@ -456,6 +465,7 @@ window.BillUtils = (function () {
       lines.push(``);
       lines.push(`🏦 ${bank?.name || toMember.bankCode}: ${toMember.accountNo}${toMember.accountName ? ` (${toMember.accountName})` : ""}`);
       lines.push(`📝 Nội dung: ${memo}`);
+      if (qrUrl) lines.push(`📲 Quét mã VietQR: ${qrUrl}`);
     }
     lines.push(``);
     lines.push(`Lúc nào rảnh tay chuyển giúp mình nhé, cảm ơn ${safeFrom} nhiều nha! ✨`);
