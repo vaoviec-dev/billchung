@@ -1719,7 +1719,7 @@ window.BillModals = (function () {
         <textarea class="textarea" id="zalo-summary-text" style="min-height:240px;font-family:var(--font-mono);font-size:0.8rem;line-height:1.55;">${U.escapeHTML(renderTxt())}</textarea>
         <div class="row-wrap">
           <button type="button" class="btn btn-primary flex-1" id="copy-zalo-btn">📋 Copy gửi Zalo</button>
-          <button type="button" class="btn btn-secondary" id="export-csv-btn">📊 Xuất Excel / CSV</button>
+          <button type="button" class="btn btn-secondary" id="export-csv-btn">📊 Xuất Excel (.xlsx)</button>
           <button type="button" class="btn btn-secondary" id="print-pdf-btn">📄 Xem trước & Xuất PDF</button>
         </div>
         <div class="divider"></div>
@@ -1748,9 +1748,27 @@ window.BillModals = (function () {
       const ok = await U.copyText(document.getElementById("zalo-summary-text").value);
       window.BillApp.toast(ok ? "Đã copy tin nhắn! Dán ngay vào Zalo nhóm nhé." : "Không thể copy.");
     };
-    document.getElementById("export-csv-btn").onclick = () => {
-      U.exportGroupCSV(group, summary);
-      window.BillApp.toast("Đã tải file CSV (mở được bằng Excel tiếng Việt).");
+    document.getElementById("export-csv-btn").onclick = async (e) => {
+      const btn = e.currentTarget;
+      const prev = btn.textContent;
+      if (window.BillExcel && window.BillExcel.exportGroupXLSX) {
+        btn.disabled = true;
+        btn.textContent = "⏳ Đang tạo file Excel...";
+        try {
+          const res = await window.BillExcel.exportGroupXLSX(group, summary, { simplified: useSimplified });
+          window.BillApp.toast(`Đã xuất file ${res.filename} (${res.sheets} sheet chuyên nghiệp) ✓`);
+        } catch (err) {
+          console.warn("XLSX export fallback to CSV:", err);
+          U.exportGroupCSV(group, summary);
+          window.BillApp.toast("Chưa tải được bộ tạo .xlsx (có thể offline) — đã xuất bản CSV thay thế.");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = prev;
+        }
+      } else {
+        U.exportGroupCSV(group, summary);
+        window.BillApp.toast("Đã tải file CSV (mở được bằng Excel tiếng Việt).");
+      }
     };
     document.getElementById("print-pdf-btn").onclick = () => {
       close();

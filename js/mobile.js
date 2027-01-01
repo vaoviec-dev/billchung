@@ -2039,7 +2039,7 @@
         </button>
         <button type="button" class="m-menu-item" id="m-act-share">
           <span class="m-menu-ico">📤</span>
-          <div class="m-menu-text flex-1"><strong>Báo cáo Zalo / Xuất CSV / Link chia sẻ</strong><span>Copy tổng kết, tải Excel hoặc tạo URL</span></div>
+          <div class="m-menu-text flex-1"><strong>Báo cáo Zalo / Xuất Excel / PDF</strong><span>Copy tổng kết, tải .xlsx hoặc in PDF</span></div>
           <span class="text-muted">›</span>
         </button>
         <button type="button" class="m-menu-item" id="m-act-theme">

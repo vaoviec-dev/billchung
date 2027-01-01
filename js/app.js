@@ -1328,10 +1328,21 @@ window.BillApp = (function () {
     root.querySelectorAll("[data-modal-close]").forEach((b) => b.addEventListener("click", M.close));
     document.getElementById("ga-edit").onclick = () => { M.close(); openEditGroup(group); };
     document.getElementById("ga-archive").onclick = () => { M.close(); toggleArchiveGroup(group); };
-    document.getElementById("ga-csv").onclick = () => {
-      U.exportGroupCSV(group, C.computeGroupSummary(group));
-      toast("Đã tải file CSV ✓");
+    document.getElementById("ga-csv").onclick = async () => {
+      const sum = C.computeGroupSummary(group);
       M.close();
+      if (window.BillExcel && window.BillExcel.exportGroupXLSX) {
+        try {
+          toast("Đang tạo file Excel (.xlsx) chuyên nghiệp...");
+          const res = await window.BillExcel.exportGroupXLSX(group, sum, { simplified: state.debtMode === "simplified" });
+          toast(`Đã xuất ${res.filename} (${res.sheets} sheet) ✓`);
+          return;
+        } catch (err) {
+          console.warn("XLSX fallback to CSV:", err);
+        }
+      }
+      U.exportGroupCSV(group, sum);
+      toast("Đã tải file CSV ✓");
     };
     document.getElementById("ga-delete").onclick = () => { M.close(); deleteGroup(group); };
   }
