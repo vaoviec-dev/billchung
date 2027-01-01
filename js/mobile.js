@@ -503,6 +503,144 @@
     openNewExpense(clone);
   }
 
+  function deleteGroup(group) {
+    if (!group) return;
+    openConfirmSheet({
+      title: `Xóa nhóm "${group.name}"?`,
+      message: `Toàn bộ ${group.members.length} thành viên và ${group.expenses.length} hóa đơn trong nhóm sẽ bị xóa (bạn vẫn có thể bấm Hoàn tác ngay sau đó).`,
+      confirmLabel: "Xóa nhóm",
+      danger: true,
+      onConfirm: () => {
+        S.snapshot(state);
+        state.groups = state.groups.filter((g) => g.id !== group.id);
+        if (state.activeGroupId === group.id) {
+          state.activeGroupId = state.groups[0]?.id || null;
+          resetGroupScopedFilters();
+        }
+        syncCurrentUserName();
+        persist();
+        render();
+        toast(`Đã xóa nhóm "${group.name}"`, { onUndo: undoLastAction });
+      },
+    });
+  }
+
+  const TRASH_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>`;
+
+  function closeAllSwipes(exceptEl = null) {
+    document.querySelectorAll(".m-swipe-content").forEach((el) => {
+      if (el !== exceptEl) {
+        el.style.transform = "translateX(0px)";
+        el.dataset.swipeOpen = "0";
+      }
+    });
+  }
+
+  function bindSwipeActions(container) {
+    const ACTION_W = 86;
+    container.querySelectorAll(".m-swipe-wrap").forEach((wrap) => {
+      const content = wrap.querySelector(".m-swipe-content");
+      if (!content) return;
+      let startX = 0;
+      let startY = 0;
+      let curX = 0;
+      let isHorizontal = null;
+      let wasDragged = false;
+      let pointerActive = false;
+
+      function getBaseX() {
+        return content.dataset.swipeOpen === "1" ? -ACTION_W : 0;
+      }
+
+      function onStart(clientX, clientY) {
+        startX = clientX;
+        startY = clientY;
+        curX = getBaseX();
+        isHorizontal = null;
+        wasDragged = false;
+        pointerActive = true;
+      }
+
+      function onMove(clientX, clientY, e) {
+        if (!pointerActive) return;
+        const dx = clientX - startX;
+        const dy = clientY - startY;
+        if (isHorizontal === null) {
+          if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+          isHorizontal = Math.abs(dx) > Math.abs(dy);
+          if (isHorizontal) {
+            closeAllSwipes(content);
+            content.classList.add("dragging");
+          } else {
+            pointerActive = false;
+            return;
+          }
+        }
+        if (e && e.cancelable) e.preventDefault();
+        wasDragged = true;
+        const base = getBaseX();
+        const next = Math.max(-ACTION_W - 28, Math.min(0, base + dx));
+        curX = next;
+        content.style.transform = `translateX(${next}px)`;
+      }
+
+      function onEnd() {
+        if (!pointerActive && !wasDragged) return;
+        pointerActive = false;
+        content.classList.remove("dragging");
+        if (isHorizontal) {
+          const shouldOpen = curX < -ACTION_W * 0.42;
+          content.style.transform = shouldOpen ? `translateX(-${ACTION_W}px)` : "translateX(0px)";
+          content.dataset.swipeOpen = shouldOpen ? "1" : "0";
+          content.dataset.justSwiped = "1";
+          setTimeout(() => { delete content.dataset.justSwiped; }, 260);
+        }
+        isHorizontal = null;
+      }
+
+      // Touch (iOS/Android)
+      content.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1) return;
+        onStart(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      content.addEventListener("touchmove", (e) => {
+        if (e.touches.length !== 1) return;
+        onMove(e.touches[0].clientX, e.touches[0].clientY, e);
+      }, { passive: false });
+      content.addEventListener("touchend", onEnd);
+      content.addEventListener("touchcancel", onEnd);
+
+      // Mouse drag support (Desktop preview)
+      content.addEventListener("mousedown", (e) => {
+        if (e.button !== 0 || e.target.closest("button, a, input, select, textarea")) return;
+        onStart(e.clientX, e.clientY);
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!pointerActive) return;
+        onMove(e.clientX, e.clientY, e);
+      });
+      window.addEventListener("mouseup", () => {
+        if (!pointerActive) return;
+        onEnd();
+      });
+
+      // Prevent accidental tap-open right after swiping or while row is swiped open
+      content.addEventListener("click", (e) => {
+        if (content.dataset.justSwiped === "1") {
+          e.stopPropagation();
+          e.preventDefault();
+          return;
+        }
+        if (content.dataset.swipeOpen === "1" && !e.target.closest("[data-swipe-del-exp], [data-swipe-del-group]")) {
+          e.stopPropagation();
+          e.preventDefault();
+          content.style.transform = "translateX(0px)";
+          content.dataset.swipeOpen = "0";
+        }
+      }, true);
+    });
+  }
+
   function deleteExpense(group, exp) {
     S.snapshot(state);
     group.expenses = group.expenses.filter((e) => e.id !== exp.id);
@@ -903,15 +1041,23 @@
               ? `<span class="badge badge-danger money">${U.formatShortVND(myBal)}</span>`
               : `<span class="badge">Đã xong ✓</span>`;
           return `
-            <button type="button" class="m-group-card ${isSelected ? "selected" : ""}" data-open-group="${g.id}">
-              <div class="row-between" style="align-items:flex-start;">
-                <div class="row" style="min-width:0;flex:1;">
-                  <span class="group-emoji" style="background:${g.color || "#0f766e"}1a;">${U.escapeHTML(g.emoji || "🧾")}</span>
-                  <div style="min-width:0;">
-                    <div class="row" style="gap:5px;min-width:0;">
-                      <div class="fw-800 truncate" style="font-size:0.95rem;">${U.escapeHTML(g.name)}</div>
-                      ${g.archived ? `<span class="badge" style="font-size:0.62rem;padding:1px 6px;flex-shrink:0;">Đã chốt</span>` : ""}
-                    </div>
+            <div class="m-swipe-wrap group-swipe">
+              <div class="m-swipe-bg">
+                <button type="button" class="m-swipe-del-btn" data-swipe-del-group="${g.id}" aria-label="Xóa nhóm ${U.escapeHTML(g.name)}">
+                  ${TRASH_SVG}
+                  <span>Xóa</span>
+                </button>
+              </div>
+              <div class="m-swipe-content">
+                <button type="button" class="m-group-card ${isSelected ? "selected" : ""}" data-open-group="${g.id}">
+                  <div class="row-between" style="align-items:flex-start;">
+                    <div class="row" style="min-width:0;flex:1;">
+                      <span class="group-emoji" style="background:${g.color || "#0f766e"}1a;">${U.escapeHTML(g.emoji || "🧾")}</span>
+                      <div style="min-width:0;">
+                        <div class="row" style="gap:5px;min-width:0;">
+                          <div class="fw-800 truncate" style="font-size:0.95rem;">${U.escapeHTML(g.name)}</div>
+                          ${g.archived ? `<span class="badge" style="font-size:0.62rem;padding:1px 6px;flex-shrink:0;">Đã chốt</span>` : ""}
+                        </div>
                     <div class="fs-xs text-muted">${g.members.length} thành viên · ${g.expenses.length} bill · ${U.formatShortVND(summary.totalSpent)}</div>
                   </div>
                 </div>
@@ -928,7 +1074,9 @@
                   </div>
                 </div>
               ` : ""}
-            </button>
+                </button>
+              </div>
+            </div>
           `;
         }).join("")}
       </div>
@@ -936,6 +1084,14 @@
   }
 
   function bindHomeGroupListEvents(container, groupStats, activeGroup) {
+    bindSwipeActions(container);
+    container.querySelectorAll("[data-swipe-del-group]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const grp = state.groups.find((x) => x.id === btn.dataset.swipeDelGroup);
+        if (grp) deleteGroup(grp);
+      });
+    });
     container.querySelectorAll("[data-open-group]").forEach((card) => {
       card.addEventListener("click", () => {
         if (state.activeGroupId !== card.dataset.openGroup) {
@@ -1265,7 +1421,15 @@
     const safeReceipt = isSafeImage(exp.receiptImage);
 
     return `
-      <div class="m-exp-card" data-exp-card="${exp.id}">
+      <div class="m-swipe-wrap">
+        <div class="m-swipe-bg">
+          <button type="button" class="m-swipe-del-btn" data-swipe-del-exp="${exp.id}" aria-label="Xóa hóa đơn ${U.escapeHTML(exp.title)}">
+            ${TRASH_SVG}
+            <span>Xóa</span>
+          </button>
+        </div>
+        <div class="m-swipe-content">
+          <div class="m-exp-card" data-exp-card="${exp.id}">
         <div class="m-exp-main" data-toggle-exp="${exp.id}">
           <span class="m-exp-ico" style="background:${cat.bg};color:${cat.color};">${cat.emoji}</span>
           <div class="m-exp-body">
@@ -1346,6 +1510,8 @@
             </div>
           </div>
         ` : ""}
+          </div>
+        </div>
       </div>
     `;
   }
@@ -1399,6 +1565,14 @@
   }
 
   function bindExpenseListEvents(container, group) {
+    bindSwipeActions(container);
+    container.querySelectorAll("[data-swipe-del-exp]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const exp = group.expenses.find((x) => x.id === btn.dataset.swipeDelExp);
+        if (exp) deleteExpense(group, exp);
+      });
+    });
     container.querySelectorAll("[data-toggle-exp]").forEach((el) => {
       el.addEventListener("click", () => {
         const id = el.dataset.toggleExp;
