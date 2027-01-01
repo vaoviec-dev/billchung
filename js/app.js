@@ -178,20 +178,45 @@ window.BillApp = (function () {
     return S.getGroupMemberForCurrentUser(group, state.currentUserName);
   }
 
+  function normName(name) {
+    return U.removeDiacritics(String(name || "")).toLowerCase().trim();
+  }
+
   function collectAllUserNames() {
     const seen = new Map();
     const add = (name) => {
       const clean = String(name || "").trim();
       if (!clean) return;
-      const key = U.removeDiacritics(clean).toLowerCase();
+      const key = normName(clean);
       if (!seen.has(key)) seen.set(key, clean);
     };
-    add(state.currentUserName);
+    const active = getActiveGroup();
+    if (active) {
+      for (const m of active.members || []) add(m.name);
+    }
     for (const g of state.groups) {
+      if (active && g.id === active.id) continue;
       for (const m of g.members || []) add(m.name);
     }
-    if (!seen.size) add("Trung");
+    if (!seen.size) add(state.currentUserName || "Trung");
     return Array.from(seen.values());
+  }
+
+  function syncCurrentUserName(renamedFrom, renamedTo) {
+    const allNames = collectAllUserNames();
+    const curKey = normName(state.currentUserName);
+    if (renamedFrom && renamedTo && curKey === normName(renamedFrom)) {
+      // Only auto-rename if old name is no longer in any group
+      const oldStillExists = state.groups.some((g) => (g.members || []).some((m) => normName(m.name) === curKey));
+      if (!oldStillExists) {
+        state.currentUserName = renamedTo.trim();
+        return;
+      }
+    }
+    const stillExists = allNames.some((n) => normName(n) === curKey);
+    if (!stillExists && allNames.length > 0) {
+      state.currentUserName = allNames[0];
+    }
   }
 
   function setSidebarOpen(open) {
@@ -580,6 +605,7 @@ window.BillApp = (function () {
   function openMemberEditor(group, existingMember) {
     M.openMemberModal(existingMember, (saved) => {
       if (existingMember) {
+        const prevName = existingMember.name;
         const idx = group.members.findIndex((m) => m.id === existingMember.id);
         if (idx >= 0) {
           group.members[idx] = {
@@ -589,6 +615,7 @@ window.BillApp = (function () {
             avatarImage: typeof saved.avatarImage === "string" ? saved.avatarImage : "",
           };
         }
+        syncCurrentUserName(prevName, saved.name);
         S.logActivity(group, "👤", `Cập nhật thông tin thành viên ${saved.name}`);
         toast(`Đã cập nhật ${saved.name} ✓`);
       } else {
@@ -619,6 +646,7 @@ window.BillApp = (function () {
     }
     S.snapshot(state);
     group.members = group.members.filter((m) => m.id !== memberId);
+    syncCurrentUserName();
     S.logActivity(group, "🚪", `Xóa thành viên ${member.name} khỏi nhóm`);
     persist();
     render();
@@ -716,10 +744,30 @@ window.BillApp = (function () {
     const nav = document.getElementById("sidebar-nav");
     const whoSelect = document.getElementById("whoami-select");
 
-    const allNames = collectAllUserNames();
-    whoSelect.innerHTML = allNames
-      .map((name) => `<option value="${U.escapeHTML(name)}" ${U.removeDiacritics(name).toLowerCase() === U.removeDiacritics(state.currentUserName).toLowerCase() ? "selected" : ""}>${U.escapeHTML(name)}</option>`)
-      .join("");
+    const activeGrp = state.activeView === "group" ? getActiveGroup() : null;
+    if (activeGrp && (activeGrp.members || []).length > 0) {
+      const activeNames = [];
+      const activeKeys = new Set();
+      for (const m of activeGrp.members) {
+        const clean = String(m.name || "").trim();
+        const k = normName(clean);
+        if (clean && !activeKeys.has(k)) {
+          activeKeys.add(k);
+          activeNames.push(clean);
+        }
+      }
+      const otherNames = collectAllUserNames().filter((n) => !activeKeys.has(normName(n)));
+      const curKey = normName(state.currentUserName);
+      const optHTML = (name) => `<option value="${U.escapeHTML(name)}" ${normName(name) === curKey ? "selected" : ""}>${U.escapeHTML(name)}</option>`;
+      whoSelect.innerHTML = `<optgroup label="${U.escapeHTML(activeGrp.name)}">${activeNames.map(optHTML).join("")}</optgroup>` +
+        (otherNames.length ? `<optgroup label="Nhóm khác">${otherNames.map(optHTML).join("")}</optgroup>` : "");
+    } else {
+      const allNames = collectAllUserNames();
+      const curKey = normName(state.currentUserName);
+      whoSelect.innerHTML = allNames
+        .map((name) => `<option value="${U.escapeHTML(name)}" ${normName(name) === curKey ? "selected" : ""}>${U.escapeHTML(name)}</option>`)
+        .join("");
+    }
 
     const activeGroups = state.groups.filter((g) => !g.archived);
     const archivedGroups = state.groups.filter((g) => g.archived);

@@ -287,11 +287,42 @@
     });
   }
 
+  function normName(n) {
+    return U.removeDiacritics(String(n || "")).toLowerCase().trim();
+  }
+
+  function syncCurrentUserName(renamedFrom, renamedTo) {
+    const names = [];
+    const seen = new Set();
+    const active = getActiveGroup();
+    const ordered = active ? [active, ...state.groups.filter((g) => g.id !== active.id)] : state.groups;
+    for (const g of ordered) {
+      for (const m of g.members || []) {
+        const clean = String(m.name || "").trim();
+        const k = normName(clean);
+        if (clean && !seen.has(k)) { seen.add(k); names.push(clean); }
+      }
+    }
+    const curKey = normName(state.currentUserName);
+    if (renamedFrom && renamedTo && curKey === normName(renamedFrom)) {
+      const oldStillExists = state.groups.some((g) => (g.members || []).some((m) => normName(m.name) === curKey));
+      if (!oldStillExists) {
+        state.currentUserName = renamedTo.trim();
+        return;
+      }
+    }
+    if (names.length && !names.some((n) => normName(n) === curKey)) {
+      state.currentUserName = names[0];
+    }
+  }
+
   function openUserPickerSheet() {
     const namesMap = new Map();
-    for (const g of state.groups) {
+    const active = getActiveGroup();
+    const ordered = active ? [active, ...state.groups.filter((g) => g.id !== active.id)] : state.groups;
+    for (const g of ordered) {
       for (const m of g.members || []) {
-        const key = U.removeDiacritics(m.name).toLowerCase().trim();
+        const key = normName(m.name);
         if (!key) continue;
         const existing = namesMap.get(key);
         if (!existing) {
@@ -485,6 +516,7 @@
   function openEditMemberBank(group, member) {
     M.openMemberModal(member, (updated) => {
       S.snapshot(state);
+      const prevName = member?.name || "";
       const idx = group.members.findIndex((m) => m.id === updated.id);
       if (idx >= 0) {
         const normalized = {
@@ -497,6 +529,7 @@
         if (!normalized.avatarImage) delete normalized.avatarImage;
         group.members[idx] = normalized;
       }
+      syncCurrentUserName(prevName, updated.name);
       S.logActivity(group, "👤", `Cập nhật thông tin ${updated.name}${updated.bankCode ? ` (${updated.bankCode})` : ""}`);
       persist();
       render();
@@ -532,6 +565,7 @@
       onConfirm: () => {
         S.snapshot(state);
         group.members = group.members.filter((m) => m.id !== member.id);
+        syncCurrentUserName();
         S.logActivity(group, "🗑️", `Xóa thành viên ${member.name}`);
         persist();
         render();
