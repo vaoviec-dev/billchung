@@ -1,0 +1,150 @@
+/* ==========================================================================
+   BillChung — Design Tokens (Light & Dark Mode)
+   Single Source of Truth cho cả App và File Thiết Kế Figma
+   ========================================================================== */
+
+:root {
+  /* Brand Colors */
+  --color-primary-50: #f0fdfa;
+  --color-primary-100: #ccfbf1;
+  --color-primary-200: #99f6e4;
+  --color-primary-300: #5eead4;
+  --color-primary-400: #2dd4bf;
+  --color-primary-500: #14b8a6;
+  --color-primary-600: #0d9488;
+  --color-primary-700: #0f766e;
+  --color-primary-800: #115e59;
+  --color-primary-900: #134e4a;
+
+  /* Semantic Colors */
+  --color-success-50: #ecfdf5;
+  --color-success-100: #d1fae5;
+  --color-success-500: #10b981;
+  --color-success-600: #059669;
+  --color-success-700: #047857;
+
+  --color-danger-50: #fef2f2;
+  --color-danger-100: #fee2e2;
+  --color-danger-500: #ef4444;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+
+  --color-warning-50: #fffbeb;
+  --color-warning-100: #fef3c7;
+  --color-warning-500: #f59e0b;
+  --color-warning-600: #d97706;
+  --color-warning-700: #b45309;
+
+  --color-info-50: #eff6ff;
+  --color-info-100: #dbeafe;
+  --color-info-500: #3b82f6;
+  --color-info-600: #2563eb;
+
+  --color-purple-50: #f5f3ff;
+  --color-purple-500: #8b5cf6;
+  --color-purple-600: #7c3aed;
+
+  /* Surfaces & Text (Light Mode) */
+  --bg-app: #f4f7f6;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #f8faf9;
+  --bg-surface-hover: #eef2f1;
+  --bg-glass: rgba(255, 255, 255, 0.86);
+  --bg-overlay: rgba(15, 23, 42, 0.52);
+
+  --border-subtle: #e5ebe9;
+  --border-default: #d2dcd9;
+  --border-strong: #b1c0bc;
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-tertiary: #64748b;
+  --text-muted: #94a3b8;
+  --text-inverse: #ffffff;
+
+  /* Typography */
+  --font-sans: "Be Vietnam Pro", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Monaco, Consolas, monospace;
+
+  --text-xs: 0.75rem;      /* 12px */
+  --text-sm: 0.8125rem;    /* 13px */
+  --text-base: 0.9375rem;  /* 15px */
+  --text-md: 1rem;         /* 16px */
+  --text-lg: 1.125rem;     /* 18px */
+  --text-xl: 1.375rem;     /* 22px */
+  --text-2xl: 1.75rem;     /* 28px */
+  --text-3xl: 2.125rem;    /* 34px */
+
+  /* Spacing (4px base grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Border Radius */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* Elevation / Shadows */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 18px 42px rgba(15, 23, 42, 0.14), 0 4px 12px rgba(15, 23, 42, 0.06);
+  --shadow-primary: 0 8px 20px rgba(15, 118, 110, 0.25);
+
+  /* Layout */
+  --sidebar-width: 268px;
+  --topbar-height: 64px;
+  --bottom-nav-height: 68px;
+  --max-content-width: 1180px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 140ms;
+  --duration-normal: 220ms;
+}
+
+[data-theme="dark"] {
+  --bg-app: #09101a;
+  --bg-surface: #111a27;
+  --bg-surface-muted: #162233;
+  --bg-surface-hover: #1d2c40;
+  --bg-glass: rgba(17, 26, 39, 0.86);
+  --bg-overlay: rgba(2, 6, 23, 0.72);
+
+  --border-subtle: #1e2d40;
+  --border-default: #293c54;
+  --border-strong: #39506d;
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-tertiary: #94a3b8;
+  --text-muted: #64748b;
+  --text-inverse: #09101a;
+
+  --color-primary-50: rgba(20, 184, 166, 0.14);
+  --color-primary-100: rgba(20, 184, 166, 0.22);
+  --color-success-50: rgba(16, 185, 129, 0.14);
+  --color-success-100: rgba(16, 185, 129, 0.22);
+  --color-danger-50: rgba(239, 68, 68, 0.14);
+  --color-danger-100: rgba(239, 68, 68, 0.22);
+  --color-warning-50: rgba(245, 158, 11, 0.14);
+  --color-warning-100: rgba(245, 158, 11, 0.22);
+  --color-info-50: rgba(59, 130, 246, 0.14);
+  --color-purple-50: rgba(139, 92, 246, 0.14);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.56);
+  --shadow-primary: 0 8px 22px rgba(20, 184, 166, 0.22);
+}
