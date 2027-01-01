@@ -477,6 +477,15 @@ window.BillModals = (function () {
         <button type="button" class="btn-icon" data-modal-close aria-label="Đóng">✕</button>
       </div>
       <div class="modal-body">
+        ${existingExpense?._fromScan ? `
+          <div class="validation-pill ok">
+            <span>✨ Đã tự động điền món ăn, VAT &amp; giảm giá từ hóa đơn quét — bạn chỉ cần kiểm tra <strong>Ai đã trả</strong> và <strong>Ai chia từng món</strong>!</span>
+          </div>
+        ` : (!isEdit && window.BillScanner ? `
+          <button type="button" class="btn btn-soft w-full" id="exp-open-scanner-btn" style="justify-content:center;">
+            📷 Quét ảnh hóa đơn tự động (Scan Bill OCR)
+          </button>
+        ` : "")}
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Tên hóa đơn *</label>
@@ -758,6 +767,15 @@ window.BillModals = (function () {
     }
 
     // Bind static controls
+    const openScanBtn = document.getElementById("exp-open-scanner-btn");
+    if (openScanBtn && window.BillScanner) {
+      openScanBtn.addEventListener("click", () => {
+        window.BillScanner.openScanModal(group, (prefill) => {
+          openExpenseModal(group, prefill, summary, onSave, { isNew: true });
+        });
+      });
+    }
+
     document.getElementById("exp-title").addEventListener("input", (e) => (draft.title = e.target.value));
     document.getElementById("exp-category").addEventListener("change", (e) => (draft.category = e.target.value));
     document.getElementById("exp-date").addEventListener("change", (e) => (draft.date = e.target.value));
