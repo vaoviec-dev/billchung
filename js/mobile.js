@@ -1027,18 +1027,22 @@
         </div>
       </div>
 
-      <div class="m-quick-grid">
-        <button type="button" class="m-quick-btn primary" id="m-q-add-bill">
-          <span class="q-ico" style="background:rgba(20,184,166,0.18);">＋</span>
-          <span>Thêm bill</span>
+      <div class="m-quick-grid" style="grid-template-columns:repeat(4,1fr);gap:8px;">
+        <button type="button" class="m-quick-btn primary" id="m-q-add-bill" style="padding:11px 4px;">
+          <span class="q-ico" style="background:rgba(20,184,166,0.18);width:34px;height:34px;">＋</span>
+          <span style="font-size:0.7rem;">Thêm bill</span>
         </button>
-        <button type="button" class="m-quick-btn" id="m-q-quick-split">
-          <span class="q-ico" style="background:var(--color-warning-50);">⚡</span>
-          <span>Chia lẻ</span>
+        <button type="button" class="m-quick-btn" id="m-q-scan-bill" style="padding:11px 4px;">
+          <span class="q-ico" style="background:var(--color-success-50);width:34px;height:34px;">📷</span>
+          <span style="font-size:0.7rem;">Quét bill</span>
         </button>
-        <button type="button" class="m-quick-btn" id="m-q-new-group">
-          <span class="q-ico" style="background:var(--color-info-50);">👥</span>
-          <span>Tạo nhóm</span>
+        <button type="button" class="m-quick-btn" id="m-q-quick-split" style="padding:11px 4px;">
+          <span class="q-ico" style="background:var(--color-warning-50);width:34px;height:34px;">⚡</span>
+          <span style="font-size:0.7rem;">Chia lẻ</span>
+        </button>
+        <button type="button" class="m-quick-btn" id="m-q-new-group" style="padding:11px 4px;">
+          <span class="q-ico" style="background:var(--color-info-50);width:34px;height:34px;">👥</span>
+          <span style="font-size:0.7rem;">Tạo nhóm</span>
         </button>
       </div>
 
@@ -1075,6 +1079,25 @@
       render();
     });
     body.querySelector("#m-q-add-bill")?.addEventListener("click", () => openNewExpense());
+    body.querySelector("#m-q-scan-bill")?.addEventListener("click", () => {
+      const grp = getActiveGroup();
+      if (!grp) { openCreateGroup(); return; }
+      if (!window.BillScanner) { toast("Bộ quét bill chưa sẵn sàng."); return; }
+      window.BillScanner.openScanModal(grp, (prefill) => {
+        const summary = C.computeGroupSummary(grp);
+        M.openExpenseModal(grp, prefill, summary, (saved) => {
+          delete saved._fromScan;
+          S.snapshot(state);
+          grp.expenses.unshift(saved);
+          S.logActivity(grp, "📷", `Quét bill "${saved.title}" (${U.formatVND(saved.totalVND)})`);
+          ui.tab = "bills";
+          ui.subview = null;
+          persist();
+          render();
+          toast(`Đã thêm bill quét "${saved.title}" ✓`, { onUndo: undoLastAction });
+        }, { isNew: true });
+      });
+    });
     body.querySelector("#m-q-quick-split")?.addEventListener("click", () => {
       ui.tab = "more";
       ui.subview = "quick";
