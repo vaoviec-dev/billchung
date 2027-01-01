@@ -111,7 +111,7 @@
   <script src="js/ui-modals.js?v=12"></script>
   <script src="js/app.js?v=14"></script>
   <script>
-    // Prevent iOS Safari pinch-to-zoom & double-tap zoom
+    // Prevent pinch-to-zoom, trackpad zoom, Ctrl/Cmd+scroll/keys, and double-tap zoom across browsers
     (function () {
       ["gesturestart", "gesturechange", "gestureend"].forEach(function (ev) {
         document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false });
@@ -119,6 +119,14 @@
       document.addEventListener("touchmove", function (e) {
         if (e.touches && e.touches.length > 1) e.preventDefault();
       }, { passive: false });
+      document.addEventListener("wheel", function (e) {
+        if (e.ctrlKey || e.metaKey) e.preventDefault();
+      }, { passive: false });
+      document.addEventListener("keydown", function (e) {
+        if ((e.ctrlKey || e.metaKey) && (e.key === "+" || e.key === "-" || e.key === "=" || e.key === "_" || e.key === "0")) {
+          e.preventDefault();
+        }
+      });
       var lastTouchEnd = 0;
       document.addEventListener("touchend", function (e) {
         var now = Date.now();
@@ -128,6 +136,11 @@
           if (!isInteractive) e.preventDefault();
         }
         lastTouchEnd = now;
+      }, { passive: false });
+      document.addEventListener("dblclick", function (e) {
+        var t = e.target;
+        var isEditable = t && t.closest && t.closest("input, textarea");
+        if (!isEditable) e.preventDefault();
       }, { passive: false });
     })();
   </script>
