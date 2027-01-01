@@ -462,6 +462,121 @@ window.BillUtils = (function () {
     return lines.join("\n");
   }
 
+  /* ------------------------------------------------------------------------
+     VietQR / EMVCo (NAPAS 247) TLV Decoder & QR Image Scanner
+     ------------------------------------------------------------------------ */
+  function parseTLV(str) {
+    const out = {};
+    let i = 0;
+    const s = String(str || "");
+    while (i + 4 <= s.length) {
+      const tag = s.slice(i, i + 2);
+      const len = parseInt(s.slice(i + 2, i + 4), 10);
+      if (isNaN(len) || len < 0 || i + 4 + len > s.length) break;
+      out[tag] = s.slice(i + 4, i + 4 + len);
+      i += 4 + len;
+    }
+    return out;
+  }
+
+  function parseVietQRPayload(qrString) {
+    const raw = String(qrString || "").trim();
+    if (!raw.startsWith("000201")) return null;
+    const root = parseTLV(raw);
+    const merchant = root["38"] ? parseTLV(root["38"]) : null;
+    let bankBin = "";
+    let accountNo = "";
+    if (merchant && merchant["01"]) {
+      const acctInfo = parseTLV(merchant["01"]);
+      bankBin = acctInfo["00"] || "";
+      accountNo = acctInfo["01"] || "";
+    }
+    // Some QR codes store bank account under tag 26-37
+    if (!accountNo) {
+      for (let t = 26; t <= 37; t++) {
+        const key = String(t);
+        if (root[key]) {
+          const sub = parseTLV(root[key]);
+          if (sub["01"]) {
+            const inner = parseTLV(sub["01"]);
+            if (inner["00"] && inner["01"]) {
+              bankBin = inner["00"];
+              accountNo = inner["01"];
+              break;
+            }
+          }
+        }
+      }
+    }
+    const bank = bankBin ? getBank(bankBin) : null;
+    const accountName = root["59"] ? root["59"].trim().toUpperCase() : "";
+    if (!bankBin && !accountNo) return null;
+    return {
+      bankBin,
+      bankCode: bank ? bank.code : "",
+      bankName: bank ? bank.name : "",
+      accountNo: accountNo.trim(),
+      accountName,
+      raw,
+    };
+  }
+
+  let jsQRPromise = null;
+  function loadJsQR() {
+    if (window.jsQR) return Promise.resolve(window.jsQR);
+    if (jsQRPromise) return jsQRPromise;
+    jsQRPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js";
+      s.async = true;
+      s.onload = () => (window.jsQR ? resolve(window.jsQR) : reject(new Error("Không nạp được jsQR.")));
+      s.onerror = () => { jsQRPromise = null; reject(new Error("Không tải được bộ đọc QR (cần mạng lần đầu).")); };
+      document.head.appendChild(s);
+    });
+    return jsQRPromise;
+  }
+
+  async function decodeQRImageFile(file) {
+    if (!file || !file.type.startsWith("image/")) {
+      throw new Error("Vui lòng chọn file ảnh mã QR (JPG, PNG...).");
+    }
+    const dataUrl = await new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = () => reject(new Error("Không đọc được file ảnh."));
+      r.readAsDataURL(file);
+    });
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Ảnh mã QR không hợp lệ."));
+      el.src = dataUrl;
+    });
+
+    // 1. Try native BarcodeDetector first (fast on Chrome/Edge/Android)
+    if (typeof window.BarcodeDetector === "function") {
+      try {
+        const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+        const codes = await detector.detect(img);
+        if (codes && codes.length && codes[0].rawValue) return codes[0].rawValue;
+      } catch {}
+    }
+
+    // 2. Fallback to jsQR on Canvas (works on iOS Safari & Firefox)
+    const jsQR = await loadJsQR();
+    const maxDim = 1200;
+    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const found = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: "attemptBoth" });
+    if (found && found.data) return found.data;
+    throw new Error("Không tìm thấy mã QR trong ảnh này. Hãy chọn ảnh chụp mã QR rõ nét hơn.");
+  }
+
   return {
     CATEGORIES,
     CURRENCIES,
@@ -486,6 +601,8 @@ window.BillUtils = (function () {
     parseAmount,
     parseBillItemsText,
     buildVietQRUrl,
+    parseVietQRPayload,
+    decodeQRImageFile,
     downloadFile,
     exportGroupCSV,
     encodeShareHash,

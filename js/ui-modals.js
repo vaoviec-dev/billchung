@@ -1200,13 +1200,21 @@ window.BillModals = (function () {
           </div>
         </div>
 
-        ${!isEdit ? `
+        ${!isEdit ? (() => {
+          const contacts = window.BillStore?.loadContacts?.() || [];
+          return `
           <div class="form-group">
             <label class="form-label">Thành viên ban đầu (cách nhau bởi dấu phẩy) *</label>
             <input class="input" id="grp-members" placeholder="VD: Trung,Tài,Ý,Sơn,Huân,Huy" value="" />
-            <span class="form-hint">Sau khi tạo bạn có thể bổ sung thêm số tài khoản VietQR cho từng người.</span>
-          </div>
-        ` : ""}
+            ${contacts.length ? `
+              <div class="fs-xs text-muted mt-1">Chạm chọn nhanh từ <strong>Danh bạ quen</strong> (tự nạp sẵn STK &amp; VietQR):</div>
+              <div class="row-wrap mt-1" style="gap:6px;">
+                ${contacts.map((c) => `<button type="button" class="quick-pill" data-grp-contact="${U.escapeHTML(c.name)}">${c.bankCode && c.accountNo ? "🏦 " : ""}${U.escapeHTML(c.name)}</button>`).join("")}
+              </div>
+            ` : ""}
+            <span class="form-hint">Thành viên có trong Danh bạ sẽ tự điền sẵn số tài khoản VietQR.</span>
+          </div>`;
+        })() : ""}
 
         <div class="card" style="padding:14px;background:var(--bg-surface-muted);">
           <label class="row" style="cursor:pointer;gap:10px;">
@@ -1229,6 +1237,18 @@ window.BillModals = (function () {
     `;
 
     const root = mount(html);
+    root.querySelectorAll("[data-grp-contact]").forEach((btn) => {
+      btn.onclick = () => {
+        const inp = document.getElementById("grp-members");
+        if (!inp) return;
+        const cur = inp.value.split(",").map((s) => s.trim()).filter(Boolean);
+        const nm = btn.dataset.grpContact;
+        if (!cur.some((x) => U.removeDiacritics(x).toLowerCase() === U.removeDiacritics(nm).toLowerCase())) {
+          cur.push(nm);
+          inp.value = cur.join(", ");
+        }
+      };
+    });
     root.querySelectorAll("[data-grp-preset]").forEach((btn) => {
       btn.onclick = () => {
         const nameEl = document.getElementById("grp-name");
@@ -1271,14 +1291,19 @@ window.BillModals = (function () {
           window.BillApp.toast("Nhóm cần ít nhất 2 thành viên.");
           return;
         }
-        payload.members = names.map((nm, i) => ({
-          id: U.uid("m"),
-          name: nm,
-          color: U.AVATAR_COLORS[i % U.AVATAR_COLORS.length],
-          bankCode: "",
-          accountNo: "",
-          accountName: "",
-        }));
+        payload.members = names.map((nm, i) => {
+          const ct = window.BillStore?.findContactByName?.(nm);
+          return {
+            id: U.uid("m"),
+            name: ct ? ct.name : nm,
+            color: ct?.color || U.AVATAR_COLORS[i % U.AVATAR_COLORS.length],
+            avatarEmoji: ct?.avatarEmoji || "",
+            avatarImage: ct?.avatarImage || "",
+            bankCode: ct?.bankCode || "",
+            accountNo: ct?.accountNo || "",
+            accountName: ct?.accountName || "",
+          };
+        });
       }
       onSave(payload);
       close();
@@ -1288,8 +1313,9 @@ window.BillModals = (function () {
   /* ------------------------------------------------------------------------
      4. MEMBER MODAL (Add / Edit with Avatar Modes & Bank Account for VietQR)
      ------------------------------------------------------------------------ */
-  function openMemberModal(existingMember, onSave) {
+  function openMemberModal(existingMember, onSave, opts = {}) {
     const isEdit = Boolean(existingMember);
+    const savedContacts = !isEdit && !opts.hideContacts ? (window.BillStore?.loadContacts?.() || []) : [];
     let nameDraft = existingMember?.name || "";
     let color = existingMember?.color || U.AVATAR_COLORS[Math.floor(Math.random() * U.AVATAR_COLORS.length)];
     let avatarEmoji = typeof existingMember?.avatarEmoji === "string" ? existingMember.avatarEmoji.trim() : "";
@@ -1364,6 +1390,14 @@ window.BillModals = (function () {
         <button type="button" class="btn-icon" data-modal-close>✕</button>
       </div>
       <div class="modal-body">
+        ${savedContacts.length ? `
+          <div class="form-group" style="margin-bottom:4px;">
+            <div class="fs-xs text-muted mb-1">Chạm chọn nhanh từ <strong>Danh bạ quen</strong> (tự điền tên, avatar &amp; STK):</div>
+            <div class="row-wrap" style="gap:6px;">
+              ${savedContacts.map((c) => `<button type="button" class="quick-pill" data-mem-contact="${c.id}">${c.bankCode && c.accountNo ? "🏦 " : ""}${U.escapeHTML(c.name)}</button>`).join("")}
+            </div>
+          </div>
+        ` : ""}
         <div class="row" style="gap:12px;align-items:flex-end;">
           <div id="mem-avatar-preview" style="flex-shrink:0;padding-bottom:1px;">
             ${renderAvatarPreview()}
@@ -1385,7 +1419,14 @@ window.BillModals = (function () {
           </div>
         </div>
         <div class="divider"></div>
-        <div class="fs-xs fw-700 text-muted">THÔNG TIN NGÂN HÀNG (ĐỂ TỰ TẠO MÃ VIETQR)</div>
+        <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+          <div class="fs-xs fw-700 text-muted">THÔNG TIN NGÂN HÀNG (ĐỂ TỰ TẠO MÃ VIETQR)</div>
+          <label class="btn btn-xs btn-soft" style="cursor:pointer;">
+            📷 Quét ảnh mã QR ngân hàng
+            <input type="file" accept="image/*" id="mem-qr-upload" style="display:none;" />
+          </label>
+        </div>
+        <div id="mem-qr-status" class="fs-xs text-muted" style="display:none;"></div>
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Ngân hàng</label>
@@ -1483,6 +1524,77 @@ window.BillModals = (function () {
       bindPanelEvents();
     }
 
+    document.getElementById("mem-qr-upload")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      const statusEl = document.getElementById("mem-qr-status");
+      if (!file) return;
+      if (statusEl) {
+        statusEl.style.display = "block";
+        statusEl.className = "fs-xs text-muted";
+        statusEl.textContent = "⏳ Đang đọc mã QR ngân hàng...";
+      }
+      try {
+        const rawQR = await U.decodeQRImageFile(file);
+        const info = U.parseVietQRPayload(rawQR);
+        if (!info) {
+          throw new Error("Ảnh có mã QR nhưng không phải định dạng VietQR / NAPAS 247.");
+        }
+        if (info.bankCode) {
+          const sel = document.getElementById("mem-bank");
+          if (sel) sel.value = info.bankCode;
+        }
+        if (info.accountNo) {
+          const acc = document.getElementById("mem-accno");
+          if (acc) acc.value = info.accountNo;
+        }
+        if (info.accountName) {
+          const nm = document.getElementById("mem-accname");
+          if (nm) nm.value = info.accountName;
+        }
+        if (statusEl) {
+          statusEl.className = info.bankCode ? "fs-xs text-pos fw-700" : "fs-xs fw-700";
+          if (!info.bankCode) statusEl.style.color = "var(--color-warning, #d97706)";
+          else statusEl.style.color = "";
+          const bankNote = info.bankCode
+            ? (info.bankName || info.bankCode)
+            : `Mã ngân hàng ${info.bankBin || "?"} (hãy chọn tên ngân hàng thủ công)`;
+          statusEl.textContent = `✓ Đã điền tự động: ${bankNote} · ${info.accountNo}${info.accountName ? " · " + info.accountName : ""}`;
+        }
+        window.BillApp.toast("Đã đọc mã QR và tự điền STK ✓");
+      } catch (err) {
+        if (statusEl) {
+          statusEl.className = "fs-xs text-neg fw-700";
+          statusEl.textContent = "⚠️ " + (err?.message || "Không đọc được mã QR.");
+        }
+        window.BillApp.toast(err?.message || "Không đọc được mã QR.");
+      }
+      e.target.value = "";
+    });
+
+    root.querySelectorAll("[data-mem-contact]").forEach((btn) => {
+      btn.onclick = () => {
+        const ct = savedContacts.find((c) => c.id === btn.dataset.memContact);
+        if (!ct) return;
+        nameDraft = ct.name;
+        color = ct.color || color;
+        avatarEmoji = typeof ct.avatarEmoji === "string" ? ct.avatarEmoji.trim() : "";
+        avatarImage = typeof ct.avatarImage === "string" && ct.avatarImage.startsWith("data:image/") ? ct.avatarImage : "";
+        avatarMode = avatarImage ? "image" : avatarEmoji ? "emoji" : "initials";
+        const nmEl = document.getElementById("mem-name");
+        if (nmEl) nmEl.value = ct.name;
+        const bEl = document.getElementById("mem-bank");
+        if (bEl) bEl.value = ct.bankCode || "";
+        const accEl = document.getElementById("mem-accno");
+        if (accEl) accEl.value = ct.accountNo || "";
+        const anEl = document.getElementById("mem-accname");
+        if (anEl) anEl.value = ct.accountName || "";
+        root.querySelectorAll("[data-avatar-mode]").forEach((b) => b.classList.toggle("active", b.dataset.avatarMode === avatarMode));
+        refreshAvatarPanel();
+        updatePreview();
+        window.BillApp.toast(`Đã điền thông tin "${ct.name}" từ Danh bạ ✓`);
+      };
+    });
+
     document.getElementById("mem-name").addEventListener("input", (e) => {
       nameDraft = e.target.value;
       updatePreview();
@@ -1513,7 +1625,7 @@ window.BillModals = (function () {
       }
       const outEmoji = avatarMode === "emoji" ? avatarEmoji.trim() : "";
       const outImage = avatarMode === "image" && avatarImage.startsWith("data:image/") ? avatarImage : "";
-      onSave({
+      const memberPayload = {
         id: existingMember?.id || U.uid("m"),
         name,
         color,
@@ -1522,8 +1634,12 @@ window.BillModals = (function () {
         bankCode: document.getElementById("mem-bank").value,
         accountNo: document.getElementById("mem-accno").value.trim(),
         accountName: document.getElementById("mem-accname").value.trim().toUpperCase(),
-      });
+      };
+      if (memberPayload.bankCode && memberPayload.accountNo && window.BillStore?.upsertContact) {
+        window.BillStore.upsertContact(memberPayload);
+      }
       close();
+      onSave(memberPayload);
     });
   }
 
@@ -2012,6 +2128,109 @@ window.BillModals = (function () {
     }
   }
 
+  /* ------------------------------------------------------------------------
+     10. FREQUENT CONTACTS & SAVED BANK ACCOUNTS MODAL (Danh bạ quen)
+     ------------------------------------------------------------------------ */
+  function openContactsModal(groups) {
+    const root = document.getElementById("modal-root");
+    if (!root || !window.BillStore) return;
+
+    function renderList() {
+      const list = window.BillStore.loadContacts();
+      root.innerHTML = `
+        <div class="modal-backdrop" id="contacts-backdrop">
+          <div class="modal-panel" role="dialog" aria-modal="true">
+            <div class="modal-head">
+              <div>
+                <h2 style="margin:0;">📒 Danh bạ &amp; STK quen (${list.length})</h2>
+                <div class="fs-xs text-muted">Tự động điền sẵn Ngân hàng, STK &amp; Avatar mỗi khi tạo nhóm mới trùng tên!</div>
+              </div>
+              <button type="button" class="btn-icon" data-ct-close aria-label="Đóng">✕</button>
+            </div>
+            <div class="modal-body">
+              <div class="row-wrap">
+                <button type="button" class="btn btn-sm btn-primary" id="ct-add-btn">＋ Thêm người quen</button>
+                <button type="button" class="btn btn-sm btn-soft" id="ct-sync-btn">↻ Thu thập từ các nhóm hiện có</button>
+              </div>
+              ${list.length === 0 ? `
+                <div class="empty-state" style="padding:24px 12px;">
+                  <div class="empty-emoji">🏦</div>
+                  <h3>Chưa có ai trong danh bạ</h3>
+                  <p>Mỗi khi bạn thêm STK cho thành viên trong nhóm (hoặc bấm “Thêm người quen” ở trên), app sẽ tự lưu lại ở đây để lần sau khỏi nhập lại!</p>
+                </div>
+              ` : `
+                <div class="stack-sm">
+                  ${list.map((c) => {
+                    const bank = U.getBank(c.bankCode);
+                    const hasBank = Boolean(c.bankCode && c.accountNo);
+                    return `
+                      <div class="row-between" style="padding:10px 12px;border:1px solid var(--border-subtle);border-radius:var(--radius-md);background:var(--bg-surface-muted);gap:10px;">
+                        <div class="row" style="gap:10px;min-width:0;flex:1;">
+                          ${U.renderAvatarHTML(c, { extraStyle: "border:none;" })}
+                          <div style="min-width:0;">
+                            <div class="fw-700 truncate">${U.escapeHTML(c.name)}</div>
+                            <div class="fs-xs text-muted truncate">${hasBank ? `${U.escapeHTML(bank?.name || c.bankCode)} · ${U.escapeHTML(c.accountNo)}` : "Chưa có STK"}</div>
+                          </div>
+                        </div>
+                        <div class="row" style="gap:4px;flex-shrink:0;">
+                          <button type="button" class="btn btn-xs btn-secondary" data-ct-edit="${c.id}">✏️ Sửa</button>
+                          <button type="button" class="btn btn-xs btn-danger-soft" data-ct-del="${c.id}">Xóa</button>
+                        </div>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+              `}
+            </div>
+            <div class="modal-foot">
+              <button type="button" class="btn btn-secondary" data-ct-close>Đóng</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.style.overflow = "hidden";
+      document.getElementById("contacts-backdrop")?.addEventListener("click", (e) => {
+        if (e.target.id === "contacts-backdrop") close();
+      });
+      root.querySelectorAll("[data-ct-close]").forEach((b) => b.onclick = close);
+      document.getElementById("ct-add-btn")?.addEventListener("click", () => {
+        openMemberModal(null, (saved) => {
+          window.BillStore.upsertContact({ ...saved, _allowClearBank: true });
+          window.BillApp.toast(`Đã lưu "${saved.name}" vào Danh bạ quen ✓`);
+          openContactsModal(groups);
+        }, { hideContacts: true });
+      });
+      document.getElementById("ct-sync-btn")?.addEventListener("click", () => {
+        const count = window.BillStore.syncContactsFromGroups(groups || []);
+        window.BillApp.toast(count > 0 ? `Đã đồng bộ thêm ${count} STK từ các nhóm ✓` : "Tất cả STK hiện có đã nằm trong danh bạ!");
+        renderList();
+      });
+      root.querySelectorAll("[data-ct-edit]").forEach((btn) => {
+        btn.onclick = () => {
+          const ct = list.find((x) => x.id === btn.dataset.ctEdit);
+          if (!ct) return;
+          openMemberModal(ct, (saved) => {
+            const oldKey = U.removeDiacritics(ct.name).toLowerCase().trim();
+            const newKey = U.removeDiacritics(saved.name).toLowerCase().trim();
+            if (oldKey !== newKey) window.BillStore.deleteContact(ct.id);
+            window.BillStore.upsertContact({ ...saved, _allowClearBank: true });
+            window.BillApp.toast(`Đã cập nhật "${saved.name}" ✓`);
+            openContactsModal(groups);
+          }, { hideContacts: true });
+        };
+      });
+      root.querySelectorAll("[data-ct-del]").forEach((btn) => {
+        btn.onclick = () => {
+          window.BillStore.deleteContact(btn.dataset.ctDel);
+          window.BillApp.toast("Đã xóa khỏi danh bạ.");
+          renderList();
+        };
+      });
+    }
+
+    renderList();
+  }
+
   return {
     close,
     openExpenseModal,
@@ -2019,6 +2238,7 @@ window.BillModals = (function () {
     openGroupModal,
     openMemberModal,
     openMemberQRModal,
+    openContactsModal,
     openFundModal,
     openEditSettlementModal,
     openShareModal,

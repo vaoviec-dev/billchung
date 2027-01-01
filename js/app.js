@@ -3278,6 +3278,7 @@ window.BillApp = (function () {
           </div>
 
           <div class="stack-sm">
+            <button type="button" class="btn btn-soft w-full" id="btn-open-contacts">📒 Danh bạ &amp; STK ngân hàng quen</button>
             <button type="button" class="btn btn-soft w-full" id="btn-open-cloud">☁️ Đồng bộ Cloud &amp; Lịch sử Bill (Supabase)</button>
             <button type="button" class="btn btn-primary w-full" id="btn-export-json">⬇️ Xuất bản sao lưu JSON</button>
             <label class="btn btn-secondary w-full" style="cursor:pointer;">
@@ -3330,6 +3331,10 @@ window.BillApp = (function () {
       persist();
       renderSidebar();
       toast(`Đã đổi danh tính mặc định sang "${next}" ✓`);
+    });
+
+    document.getElementById("btn-open-contacts")?.addEventListener("click", () => {
+      M.openContactsModal(state.groups);
     });
 
     document.getElementById("btn-open-cloud")?.addEventListener("click", () => {

@@ -172,6 +172,88 @@ window.BillStore = (function () {
     return group.members.find((m) => norm(m.name) === target) || group.members[0];
   }
 
+  const CONTACTS_KEY = "billchung_contacts_v1";
+
+  function normKey(name) {
+    return BillUtils.removeDiacritics(String(name || "")).toLowerCase().trim();
+  }
+
+  function loadContacts() {
+    try {
+      const raw = localStorage.getItem(CONTACTS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [];
+  }
+
+  function saveContacts(list) {
+    try {
+      localStorage.setItem(CONTACTS_KEY, JSON.stringify(list));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function findContactByName(name) {
+    const key = normKey(name);
+    if (!key) return null;
+    return loadContacts().find((c) => normKey(c.name) === key) || null;
+  }
+
+  function upsertContact(member) {
+    const name = String(member?.name || "").trim();
+    if (!name) return null;
+    const list = loadContacts();
+    const key = normKey(name);
+    const idx = list.findIndex((c) => normKey(c.name) === key);
+    const entry = {
+      id: idx >= 0 ? list[idx].id : BillUtils.uid("ct"),
+      name,
+      color: member.color || BillUtils.AVATAR_COLORS[list.length % BillUtils.AVATAR_COLORS.length],
+      avatarEmoji: typeof member.avatarEmoji === "string" ? member.avatarEmoji : "",
+      avatarImage: typeof member.avatarImage === "string" && member.avatarImage.startsWith("data:image/") ? member.avatarImage : "",
+      bankCode: String(member.bankCode || "").trim(),
+      accountNo: String(member.accountNo || "").trim(),
+      accountName: String(member.accountName || "").trim().toUpperCase(),
+      updatedAt: Date.now(),
+    };
+    if (idx >= 0) {
+      // Keep existing bank info if the caller omitted it
+      if (!entry.bankCode && list[idx].bankCode && !member._allowClearBank) {
+        entry.bankCode = list[idx].bankCode;
+        entry.accountNo = list[idx].accountNo;
+        entry.accountName = list[idx].accountName;
+      }
+      list[idx] = entry;
+    } else {
+      list.unshift(entry);
+    }
+    saveContacts(list);
+    return entry;
+  }
+
+  function deleteContact(id) {
+    saveContacts(loadContacts().filter((c) => c.id !== id));
+  }
+
+  function syncContactsFromGroups(groups) {
+    let added = 0;
+    for (const g of groups || []) {
+      for (const m of g.members || []) {
+        if (m.bankCode && m.accountNo) {
+          const existing = findContactByName(m.name);
+          if (!existing || !existing.bankCode || !existing.accountNo) added++;
+          upsertContact(m);
+        }
+      }
+    }
+    return added;
+  }
+
   function resetToEmpty() {
     const empty = {
       ...createEmptyDefaults(),
@@ -190,12 +272,19 @@ window.BillStore = (function () {
 
   return {
     STORAGE_KEY,
+    CONTACTS_KEY,
     load,
     save,
     snapshot,
     popUndo,
     logActivity,
     getGroupMemberForCurrentUser,
+    loadContacts,
+    saveContacts,
+    findContactByName,
+    upsertContact,
+    deleteContact,
+    syncContactsFromGroups,
     resetToEmpty,
     resetToDemo,
   };

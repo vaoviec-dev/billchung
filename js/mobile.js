@@ -2238,6 +2238,11 @@
 
       <div class="m-sec-title" style="margin:6px 4px 8px;">Chia sẻ &amp; Dữ liệu</div>
       <div class="m-card" style="padding:0;overflow:hidden;margin-bottom:14px;">
+        <button type="button" class="m-menu-item" id="m-act-contacts">
+          <span class="m-menu-ico" style="background:var(--color-primary-50);">📒</span>
+          <div class="m-menu-text flex-1"><strong>Danh bạ &amp; STK quen</strong><span>Lưu sẵn ngân hàng/STK để tự điền nhanh</span></div>
+          <span class="text-muted">›</span>
+        </button>
         <button type="button" class="m-menu-item" id="m-act-cloud">
           <span class="m-menu-ico" style="background:var(--color-info-50);">☁️</span>
           <div class="m-menu-text flex-1"><strong>Đồng bộ Cloud &amp; Lịch sử Bill</strong><span>Lưu trên Supabase, dùng chung cả nhóm</span></div>
@@ -2297,6 +2302,10 @@
         render();
         document.getElementById("m-body")?.scrollTo({ top: 0, behavior: "auto" });
       });
+    });
+
+    body.querySelector("#m-act-contacts")?.addEventListener("click", () => {
+      M.openContactsModal(state.groups);
     });
 
     body.querySelector("#m-act-cloud")?.addEventListener("click", () => {
