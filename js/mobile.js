@@ -965,6 +965,7 @@
             <span>${U.escapeHTML(g.name)}</span>
           </button>
         `).join("")}
+        ${cur ? `<button type="button" class="m-gchip" id="m-strip-edit-group" title="Đổi tên &amp; cài đặt nhóm">✏️ Đổi tên</button>` : ""}
         <button type="button" class="m-gchip" id="m-strip-add-group" style="border-style:dashed;">＋ Nhóm</button>
       </div>
     `;
@@ -981,6 +982,10 @@
         persist();
         render();
       });
+    });
+    container.querySelector("#m-strip-edit-group")?.addEventListener("click", () => {
+      const cur = getActiveGroup();
+      if (cur) openEditGroup(cur);
     });
     container.querySelector("#m-strip-add-group")?.addEventListener("click", openCreateGroup);
   }
@@ -1058,8 +1063,8 @@
                 </button>
               </div>
               <div class="m-swipe-content">
-                <button type="button" class="m-group-card ${isSelected ? "selected" : ""}" data-open-group="${g.id}">
-                  <div class="row-between" style="align-items:flex-start;">
+                <div role="button" tabindex="0" class="m-group-card ${isSelected ? "selected" : ""}" data-open-group="${g.id}">
+                  <div class="row-between" style="align-items:flex-start;gap:8px;">
                     <div class="row" style="min-width:0;flex:1;">
                       <span class="group-emoji" style="background:${g.color || "#0f766e"}1a;">${U.escapeHTML(g.emoji || "🧾")}</span>
                       <div style="min-width:0;">
@@ -1070,7 +1075,10 @@
                     <div class="fs-xs text-muted">${g.members.length} thành viên · ${g.expenses.length} bill · ${U.formatShortVND(summary.totalSpent)}</div>
                   </div>
                 </div>
-                ${netBadge}
+                <div class="row" style="gap:6px;align-items:center;flex-shrink:0;">
+                  ${netBadge}
+                  <button type="button" class="m-icon-btn" data-edit-group="${g.id}" aria-label="Đổi tên nhóm ${U.escapeHTML(g.name)}" title="Đổi tên &amp; sửa nhóm" style="width:30px;height:30px;font-size:0.82rem;border-radius:10px;">✏️</button>
+                </div>
               </div>
               ${g.budget > 0 ? `
                 <div>
@@ -1083,7 +1091,7 @@
                   </div>
                 </div>
               ` : ""}
-                </button>
+                </div>
               </div>
             </div>
           `;
@@ -1099,6 +1107,13 @@
         e.stopPropagation();
         const grp = state.groups.find((x) => x.id === btn.dataset.swipeDelGroup);
         if (grp) deleteGroup(grp);
+      });
+    });
+    container.querySelectorAll("[data-edit-group]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const grp = state.groups.find((x) => x.id === btn.dataset.editGroup);
+        if (grp) openEditGroup(grp);
       });
     });
     container.querySelectorAll("[data-open-group]").forEach((card) => {
@@ -2227,6 +2242,13 @@
     body.innerHTML = `
       <div class="m-sec-title" style="margin:2px 4px 8px;">Công cụ nhóm ${group ? `· ${U.escapeHTML(group.name)}` : ""}</div>
       <div class="m-card" style="padding:0;overflow:hidden;margin-bottom:14px;">
+        ${group ? `
+        <button type="button" class="m-menu-item" id="m-act-edit-group">
+          <span class="m-menu-ico" style="background:var(--color-primary-50);">✏️</span>
+          <div class="m-menu-text flex-1"><strong>Đổi tên &amp; Cài đặt nhóm</strong><span>Sửa tên "${U.escapeHTML(group.name)}", biểu tượng, ngân sách</span></div>
+          <span class="text-muted">›</span>
+        </button>
+        ` : ""}
         <button type="button" class="m-menu-item" data-sub="fund">
           <span class="m-menu-ico">🏦</span>
           <div class="m-menu-text flex-1"><strong>Quỹ chung nhóm</strong><span>Theo dõi đóng quỹ, chi từ quỹ &amp; hoàn quỹ</span></div>
@@ -2320,6 +2342,10 @@
         render();
         document.getElementById("m-body")?.scrollTo({ top: 0, behavior: "auto" });
       });
+    });
+
+    body.querySelector("#m-act-edit-group")?.addEventListener("click", () => {
+      if (group) openEditGroup(group);
     });
 
     body.querySelector("#m-act-contacts")?.addEventListener("click", () => {

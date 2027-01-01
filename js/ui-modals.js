@@ -1237,6 +1237,12 @@ window.BillModals = (function () {
     `;
 
     const root = mount(html);
+    if (isEdit) {
+      setTimeout(() => {
+        const nameEl = document.getElementById("grp-name");
+        if (nameEl) { nameEl.focus(); nameEl.select(); }
+      }, 60);
+    }
     root.querySelectorAll("[data-grp-contact]").forEach((btn) => {
       btn.onclick = () => {
         const inp = document.getElementById("grp-members");

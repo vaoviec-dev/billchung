@@ -1278,6 +1278,7 @@ window.BillApp = (function () {
             <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:4px;">
               <span style="font-size:1.4rem;">${group.emoji || "🧾"}</span>
               <span style="font-size:1.25rem;font-weight:800;">${U.escapeHTML(group.name)}</span>
+              <button type="button" class="btn btn-xs no-print" id="grp-rename-btn" title="Đổi tên &amp; sửa thông tin nhóm" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.3);">✏️ Đổi tên</button>
               ${group.archived ? `<span class="badge" style="background:rgba(255,255,255,0.22);color:#fff;">🔒 Đã chốt sổ</span>` : ""}
             </div>
             ${group.description ? `<div class="hero-hint" style="margin-top:0;margin-bottom:8px;">${U.escapeHTML(group.description)}</div>` : ""}
@@ -1337,6 +1338,7 @@ window.BillApp = (function () {
     document.getElementById("grp-share-btn")?.addEventListener("click", () => {
       M.openShareModal(group, summary, state.debtMode === "simplified");
     });
+    document.getElementById("grp-rename-btn")?.addEventListener("click", () => openEditGroup(group));
     document.getElementById("grp-settings-btn")?.addEventListener("click", () => openGroupQuickActions(group));
 
     container.querySelectorAll("[data-tab]").forEach((btn) => {
