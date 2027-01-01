@@ -29,8 +29,32 @@
   let ui = {
     tab: "home", // home | bills | debts | more
     subview: null, // null | fund | members | stats | quick | activity
+    // Home filters
+    homeSearch: "",
+    homeFilter: "all", // all | open | receive | pay | archived
+    // Bills filters
     search: "",
     catFilter: "all",
+    billFiltersOpen: false,
+    billPayer: "all", // all | C.FUND_ID | memberId
+    billSplit: "all", // all | equal | itemized | exact | percent | shares
+    billDate: "all", // all | today | 7d | month
+    billSort: "newest", // newest | oldest | highest
+    billMineOnly: false,
+    billReceiptOnly: false,
+    billHighOnly: false, // >= 500k
+    // Debts filters
+    debtFilter: "all", // all | mine | pay | receive
+    debtMember: "all", // all | memberId
+    settleMethod: "all", // all | VietQR | Tiền mặt | MoMo / ZaloPay
+    // Fund filters
+    fundProgressFilter: "all", // all | unpaid | done
+    fundMemberFilter: "all", // all | memberId
+    // Members filter
+    memberFilter: "all", // all | receive | pay | missing_bank
+    // Activity filters
+    actSearch: "",
+    actFilter: "all", // all | bill | settle | fund | member
     expandedExpIds: new Set(),
     round1k: false,
     onboardStep: 0,
@@ -51,6 +75,69 @@
   };
 
   let toastTimer = null;
+
+  function resetGroupScopedFilters() {
+    ui.billPayer = "all";
+    ui.debtMember = "all";
+    ui.fundMemberFilter = "all";
+  }
+
+  function resetAllBillFilters() {
+    ui.search = "";
+    ui.catFilter = "all";
+    ui.billPayer = "all";
+    ui.billSplit = "all";
+    ui.billDate = "all";
+    ui.billSort = "newest";
+    ui.billMineOnly = false;
+    ui.billReceiptOnly = false;
+    ui.billHighOnly = false;
+  }
+
+  function getBillsAdvFilterCount() {
+    let count = 0;
+    if (ui.billPayer !== "all") count++;
+    if (ui.billSplit !== "all") count++;
+    if (ui.billDate !== "all") count++;
+    if (ui.billSort !== "newest") count++;
+    if (ui.billMineOnly) count++;
+    if (ui.billReceiptOnly) count++;
+    if (ui.billHighOnly) count++;
+    return count;
+  }
+
+  function isAnyBillFilterActive() {
+    return Boolean((ui.search || "").trim()) || ui.catFilter !== "all" || getBillsAdvFilterCount() > 0;
+  }
+
+  function getLocalISODate(offsetDays = 0) {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + offsetDays);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function matchesSettlementMethod(st, filter) {
+    if (filter === "all") return true;
+    const raw = (st.method || "").toLowerCase();
+    if (filter === "VietQR") return !raw || raw.includes("vietqr") || raw.includes("chuyển khoản") || raw.includes("chuyen khoan");
+    if (filter === "Tiền mặt") return raw.includes("tiền mặt") || raw.includes("tien mat");
+    if (filter === "MoMo / ZaloPay") return raw.includes("momo") || raw.includes("zalopay");
+    return st.method === filter;
+  }
+
+  function classifyActivity(item) {
+    const icon = item?.icon || "";
+    const text = U.removeDiacritics(item?.text || "").toLowerCase();
+    if (icon === "🏦" || /\bquy\b|dong quy/.test(text)) return "fund";
+    if (icon === "✅" || icon === "↩️" || /thanh toan|chuyen khoan|vietqr|tra no/.test(text)) return "settle";
+    if (icon === "👤" || icon === "👋" || icon === "🚪" || /thanh vien|cap nhat thong tin/.test(text)) return "member";
+    if (/\bbill\b|hoa don/.test(text) || (U.CATEGORIES || []).some((c) => c.emoji === icon)) return "bill";
+    return "other";
+  }
 
   function loadDismissedCoach() {
     try {
@@ -707,6 +794,9 @@
   function bindGroupStrip(container) {
     container.querySelectorAll("[data-select-group]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (state.activeGroupId !== btn.dataset.selectGroup) {
+          resetGroupScopedFilters();
+        }
         state.activeGroupId = btn.dataset.selectGroup;
         ui.expandedExpIds.clear();
         persist();
@@ -744,6 +834,106 @@
   /* ------------------------------------------------------------------------
      TAB 1: HOME (Trang chủ)
      ------------------------------------------------------------------------ */
+  function buildHomeGroupsListHTML(groupStats, activeGroup) {
+    const q = U.removeDiacritics(ui.homeSearch || "").toLowerCase().trim();
+    const filtered = groupStats.filter(({ g, myBal }) => {
+      if (ui.homeFilter === "open" && g.archived) return false;
+      if (ui.homeFilter === "archived" && !g.archived) return false;
+      if (ui.homeFilter === "receive" && !(myBal > 0)) return false;
+      if (ui.homeFilter === "pay" && !(myBal < 0)) return false;
+      if (!q) return true;
+      const memberNames = (g.members || []).map((m) => m.name || "").join(" ");
+      const hay = U.removeDiacritics(`${g.name || ""} ${g.description || ""} ${memberNames}`).toLowerCase();
+      return hay.includes(q);
+    });
+
+    if (!filtered.length) {
+      return `
+        <div class="m-card m-empty" style="padding:20px 14px;">
+          <div class="em">🔎</div>
+          <h3>Không tìm thấy nhóm phù hợp</h3>
+          <p>Thử đổi từ khóa tìm kiếm hoặc chọn trạng thái khác.</p>
+          <button type="button" class="btn btn-secondary btn-sm" id="m-home-clear-filter">Xóa lọc</button>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="stack-sm">
+        ${filtered.map(({ g, summary, myBal }) => {
+          const pct = g.budget > 0 ? Math.min(100, Math.round((summary.totalSpent / g.budget) * 100)) : 0;
+          const overBudget = g.budget > 0 && summary.totalSpent > g.budget;
+          const barClass = overBudget || pct >= 95 ? "danger" : pct >= 75 ? "warn" : "";
+          const isSelected = activeGroup && g.id === activeGroup.id;
+          const netBadge = myBal > 0
+            ? `<span class="badge badge-success money">+${U.formatShortVND(myBal)}</span>`
+            : myBal < 0
+              ? `<span class="badge badge-danger money">${U.formatShortVND(myBal)}</span>`
+              : `<span class="badge">Đã xong ✓</span>`;
+          return `
+            <button type="button" class="m-group-card ${isSelected ? "selected" : ""}" data-open-group="${g.id}">
+              <div class="row-between" style="align-items:flex-start;">
+                <div class="row" style="min-width:0;flex:1;">
+                  <span class="group-emoji" style="background:${g.color || "#0f766e"}1a;">${U.escapeHTML(g.emoji || "🧾")}</span>
+                  <div style="min-width:0;">
+                    <div class="row" style="gap:5px;min-width:0;">
+                      <div class="fw-800 truncate" style="font-size:0.95rem;">${U.escapeHTML(g.name)}</div>
+                      ${g.archived ? `<span class="badge" style="font-size:0.62rem;padding:1px 6px;flex-shrink:0;">Đã chốt</span>` : ""}
+                    </div>
+                    <div class="fs-xs text-muted">${g.members.length} thành viên · ${g.expenses.length} bill · ${U.formatShortVND(summary.totalSpent)}</div>
+                  </div>
+                </div>
+                ${netBadge}
+              </div>
+              ${g.budget > 0 ? `
+                <div>
+                  <div class="row-between fs-xs text-muted mb-2" style="margin-bottom:4px;">
+                    <span>Ngân sách ${U.formatShortVND(g.budget)}</span>
+                    <strong class="money ${overBudget ? "text-neg" : ""}">${Math.round((summary.totalSpent / g.budget) * 100)}%</strong>
+                  </div>
+                  <div class="budget-bar">
+                    <div class="budget-bar-fill ${barClass}" style="width:${pct}%;"></div>
+                  </div>
+                </div>
+              ` : ""}
+            </button>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  function bindHomeGroupListEvents(container, groupStats, activeGroup) {
+    container.querySelectorAll("[data-open-group]").forEach((card) => {
+      card.addEventListener("click", () => {
+        if (state.activeGroupId !== card.dataset.openGroup) {
+          resetGroupScopedFilters();
+        }
+        state.activeGroupId = card.dataset.openGroup;
+        ui.expandedExpIds.clear();
+        ui.tab = "bills";
+        ui.subview = null;
+        persist();
+        render();
+        document.getElementById("m-body")?.scrollTo({ top: 0, behavior: "auto" });
+      });
+    });
+    container.querySelector("#m-home-clear-filter")?.addEventListener("click", () => {
+      ui.homeSearch = "";
+      ui.homeFilter = "all";
+      const inp = document.getElementById("m-home-search");
+      if (inp) inp.value = "";
+      document.querySelectorAll("[data-home-filter]").forEach((p) => {
+        p.classList.toggle("active", p.dataset.homeFilter === "all");
+      });
+      const listBox = document.getElementById("m-home-list-container");
+      if (listBox) {
+        listBox.innerHTML = buildHomeGroupsListHTML(groupStats, activeGroup);
+        bindHomeGroupListEvents(listBox, groupStats, activeGroup);
+      }
+    });
+  }
+
   function renderHome(body) {
     let totalSpentAll = 0;
     let totalReceivable = 0;
@@ -804,6 +994,15 @@
       `;
     }
 
+    const showHomeFilters = state.groups.length >= 2;
+    const homeFilterPills = [
+      { id: "all", label: "Tất cả" },
+      { id: "open", label: "Đang mở" },
+      { id: "receive", label: "Tôi nhận lại" },
+      { id: "pay", label: "Tôi cần trả" },
+      { id: "archived", label: "Đã chốt" },
+    ];
+
     body.innerHTML = `
       <div class="m-hero">
         <div class="m-hero-label">Số dư ròng của ${U.escapeHTML(state.currentUserName || "bạn")} (${state.groups.length} nhóm)</div>
@@ -850,45 +1049,19 @@
         <button type="button" class="m-sec-link" id="m-home-new-grp">＋ Tạo nhóm</button>
       </div>
 
-      ${state.groups.length === 0 ? renderNoGroupState() : `
-        <div class="stack-sm">
-          ${groupStats.map(({ g, summary, myBal }) => {
-            const pct = g.budget > 0 ? Math.min(100, Math.round((summary.totalSpent / g.budget) * 100)) : 0;
-            const overBudget = g.budget > 0 && summary.totalSpent > g.budget;
-            const barClass = overBudget || pct >= 95 ? "danger" : pct >= 75 ? "warn" : "";
-            const isSelected = activeGroup && g.id === activeGroup.id;
-            const netBadge = myBal > 0
-              ? `<span class="badge badge-success money">+${U.formatShortVND(myBal)}</span>`
-              : myBal < 0
-                ? `<span class="badge badge-danger money">${U.formatShortVND(myBal)}</span>`
-                : `<span class="badge">Đã xong ✓</span>`;
-            return `
-              <button type="button" class="m-group-card ${isSelected ? "selected" : ""}" data-open-group="${g.id}">
-                <div class="row-between" style="align-items:flex-start;">
-                  <div class="row" style="min-width:0;flex:1;">
-                    <span class="group-emoji" style="background:${g.color || "#0f766e"}1a;">${U.escapeHTML(g.emoji || "🧾")}</span>
-                    <div style="min-width:0;">
-                      <div class="fw-800 truncate" style="font-size:0.95rem;">${U.escapeHTML(g.name)}</div>
-                      <div class="fs-xs text-muted">${g.members.length} thành viên · ${g.expenses.length} bill · ${U.formatShortVND(summary.totalSpent)}</div>
-                    </div>
-                  </div>
-                  ${netBadge}
-                </div>
-                ${g.budget > 0 ? `
-                  <div>
-                    <div class="row-between fs-xs text-muted mb-2" style="margin-bottom:4px;">
-                      <span>Ngân sách ${U.formatShortVND(g.budget)}</span>
-                      <strong class="money ${overBudget ? "text-neg" : ""}">${Math.round((summary.totalSpent / g.budget) * 100)}%</strong>
-                    </div>
-                    <div class="budget-bar">
-                      <div class="budget-bar-fill ${barClass}" style="width:${pct}%;"></div>
-                    </div>
-                  </div>
-                ` : ""}
-              </button>
-            `;
-          }).join("")}
+      ${showHomeFilters ? `
+        <div style="margin-bottom:8px;">
+          <input type="search" class="input" id="m-home-search" placeholder="🔎 Tìm tên nhóm, mô tả, thành viên..." value="${U.escapeHTML(ui.homeSearch)}" style="height:38px;border-radius:13px;font-size:0.84rem;" />
         </div>
+        <div class="m-filter-row" id="m-home-filter-pills">
+          ${homeFilterPills.map((p) => `
+            <button type="button" class="m-pill ${ui.homeFilter === p.id ? "active" : ""}" data-home-filter="${p.id}">${p.label}</button>
+          `).join("")}
+        </div>
+      ` : ""}
+
+      ${state.groups.length === 0 ? renderNoGroupState() : `
+        <div id="m-home-list-container">${buildHomeGroupsListHTML(groupStats, activeGroup)}</div>
       `}
     `;
 
@@ -912,52 +1085,241 @@
     body.querySelectorAll("[data-dismiss-coach]").forEach((btn) => {
       btn.addEventListener("click", () => dismissCoach(btn.dataset.dismissCoach));
     });
-    body.querySelectorAll("[data-open-group]").forEach((card) => {
-      card.addEventListener("click", () => {
-        state.activeGroupId = card.dataset.openGroup;
-        ui.expandedExpIds.clear();
-        ui.tab = "bills";
-        ui.subview = null;
-        persist();
-        render();
-        document.getElementById("m-body")?.scrollTo({ top: 0, behavior: "auto" });
+
+    const updateHomeListOnly = () => {
+      const box = body.querySelector("#m-home-list-container");
+      if (!box) return;
+      box.innerHTML = buildHomeGroupsListHTML(groupStats, activeGroup);
+      bindHomeGroupListEvents(box, groupStats, activeGroup);
+    };
+
+    body.querySelector("#m-home-search")?.addEventListener("input", (e) => {
+      ui.homeSearch = e.target.value;
+      updateHomeListOnly();
+    });
+
+    body.querySelectorAll("[data-home-filter]").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        ui.homeFilter = pill.dataset.homeFilter;
+        body.querySelectorAll("[data-home-filter]").forEach((p) => p.classList.toggle("active", p === pill));
+        updateHomeListOnly();
       });
     });
+
+    const listBox = body.querySelector("#m-home-list-container");
+    if (listBox) bindHomeGroupListEvents(listBox, groupStats, activeGroup);
     bindNoGroupState(body);
   }
 
   /* ------------------------------------------------------------------------
      TAB 2: BILLS (Hóa đơn)
      ------------------------------------------------------------------------ */
-  function buildExpenseListHTML(group, summary) {
+  function getFilteredExpenses(group, summary) {
     const memberMap = getMemberMap(group);
     const me = getMyMember(group);
     const q = U.removeDiacritics(ui.search || "").toLowerCase().trim();
+    const today = getLocalISODate(0);
+    const sevenDaysAgo = getLocalISODate(-6);
+    const thisMonth = today.slice(0, 7);
 
-    const filtered = (group.expenses || [])
-      .filter((exp) => {
-        if (ui.catFilter !== "all" && (exp.category || "other") !== ui.catFilter) return false;
-        if (!q) return true;
-        const cat = U.getCategory(exp.category);
-        const payerNames = (exp.payers || [])
-          .map((p) => (p.memberId === C.FUND_ID ? "quy chung" : (memberMap[p.memberId]?.name || "")))
-          .join(" ");
-        const itemNames = (exp.items || []).map((it) => it.name || "").join(" ");
-        const hay = U.removeDiacritics(`${exp.title} ${exp.note || ""} ${cat.label} ${payerNames} ${itemNames}`).toLowerCase();
-        return hay.includes(q);
-      })
-      .sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0));
+    const list = (group.expenses || []).filter((exp) => {
+      if (ui.catFilter !== "all" && (exp.category || "other") !== ui.catFilter) return false;
+      if (ui.billSplit !== "all" && (exp.splitType || "equal") !== ui.billSplit) return false;
+      if (ui.billPayer !== "all") {
+        const paidByTarget = (exp.payers || []).some((p) => Number(p.amount) > 0 && p.memberId === ui.billPayer);
+        if (!paidByTarget) return false;
+      }
+      if (ui.billDate !== "all") {
+        const d = exp.date || "";
+        if (ui.billDate === "today" && d !== today) return false;
+        if (ui.billDate === "7d" && !(d >= sevenDaysAgo && d <= today)) return false;
+        if (ui.billDate === "month" && !d.startsWith(thisMonth)) return false;
+      }
+      const totalVND = Math.round(exp.totalVND ?? C.computeExpenseTotal(exp));
+      if (ui.billHighOnly && totalVND < 500000) return false;
+      if (ui.billReceiptOnly && !isSafeImage(exp.receiptImage)) return false;
+      if (ui.billMineOnly) {
+        if (!me) return false;
+        const myPaid = (exp.payers || []).some((p) => Number(p.amount) > 0 && p.memberId === me.id);
+        const shares = summary.expenseShares[exp.id] || {};
+        const myShare = (shares[me.id] || 0) > 0;
+        if (!myPaid && !myShare) return false;
+      }
+      if (!q) return true;
+      const cat = U.getCategory(exp.category);
+      const payerNames = (exp.payers || [])
+        .map((p) => (p.memberId === C.FUND_ID ? "quy chung" : (memberMap[p.memberId]?.name || "")))
+        .join(" ");
+      const itemNames = (exp.items || []).map((it) => it.name || "").join(" ");
+      const hay = U.removeDiacritics(`${exp.title} ${exp.note || ""} ${cat.label} ${payerNames} ${itemNames}`).toLowerCase();
+      return hay.includes(q);
+    });
+
+    if (ui.billSort === "oldest") {
+      list.sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.createdAt || 0) - (b.createdAt || 0));
+    } else if (ui.billSort === "highest") {
+      list.sort((a, b) => Math.round(b.totalVND ?? C.computeExpenseTotal(b)) - Math.round(a.totalVND ?? C.computeExpenseTotal(a)) || (b.date || "").localeCompare(a.date || ""));
+    } else {
+      list.sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0));
+    }
+
+    const totalSum = list.reduce((s, e) => s + Math.round(e.totalVND ?? C.computeExpenseTotal(e)), 0);
+    return { filtered: list, totalSum };
+  }
+
+  function buildBillsSummaryBarHTML(group, filteredCount, totalSum) {
+    const totalCount = (group.expenses || []).length;
+    if (!totalCount) return "";
+    const anyFilter = isAnyBillFilterActive();
+    return `
+      <div class="row-between" style="padding:6px 10px;border-radius:11px;background:var(--bg-surface-muted);margin-bottom:6px;gap:8px;">
+        <span class="fs-xs text-muted">
+          <strong class="money" style="color:var(--text-primary);">${filteredCount}/${totalCount} bill</strong> · Tổng <strong class="money" style="color:var(--color-primary-700);">${U.formatVND(totalSum)}</strong>
+        </span>
+        ${anyFilter ? `<button type="button" class="btn btn-xs btn-ghost" id="m-summary-clear-filter" style="color:var(--color-danger-600);padding:2px 6px;height:auto;font-size:0.72rem;font-weight:700;">Xóa lọc ✕</button>` : ""}
+      </div>
+    `;
+  }
+
+  function renderSingleExpenseCardHTML(exp, summary, memberMap, me) {
+    const cat = U.getCategory(exp.category);
+    const totalVND = Math.round(exp.totalVND ?? C.computeExpenseTotal(exp));
+    const shares = summary.expenseShares[exp.id] || {};
+    const rawPayers = (exp.payers || []).filter((p) => Number(p.amount) > 0);
+    const normPayers = rawPayers.length
+      ? C.allocateInteger(totalVND, rawPayers.map((p) => ({ id: p.memberId, weight: Number(p.amount) })))
+      : {};
+
+    const payerText = rawPayers.length > 1
+      ? `${rawPayers.length} người trả`
+      : rawPayers[0]?.memberId === C.FUND_ID
+        ? "🏦 Quỹ chung"
+        : (memberMap[rawPayers[0]?.memberId]?.name || "?");
+
+    const myPaid = me ? (normPayers[me.id] || 0) : 0;
+    const myShare = me ? (shares[me.id] || 0) : 0;
+    const myImpact = myPaid - myShare;
+    const impactHtml = myImpact > 0
+      ? `<div class="m-exp-imp text-pos money">Bạn +${U.formatShortVND(myImpact)}</div>`
+      : myImpact < 0
+        ? `<div class="m-exp-imp text-neg money">Bạn ${U.formatShortVND(myImpact)}</div>`
+        : `<div class="m-exp-imp text-muted">Không dính</div>`;
+
+    const expanded = ui.expandedExpIds.has(exp.id);
+    const hasExtras = Boolean(exp.extraPercent || exp.extraAmount || exp.discountAmount);
+    const safeReceipt = isSafeImage(exp.receiptImage);
+
+    return `
+      <div class="m-exp-card" data-exp-card="${exp.id}">
+        <div class="m-exp-main" data-toggle-exp="${exp.id}">
+          <span class="m-exp-ico" style="background:${cat.bg};color:${cat.color};">${cat.emoji}</span>
+          <div class="m-exp-body">
+            <div class="m-exp-title">${U.escapeHTML(exp.title)} ${safeReceipt ? `<span title="Có ảnh hóa đơn">📷</span>` : ""}</div>
+            <div class="m-exp-meta">
+              <span>${U.escapeHTML(payerText)}</span>
+              <span>•</span>
+              <span>${U.escapeHTML(SPLIT_LABELS[exp.splitType] || "Chia đều")}</span>
+              <span>•</span>
+              <span>${expanded ? "Thu gọn ▴" : "Chi tiết ▾"}</span>
+            </div>
+          </div>
+          <div class="m-exp-right">
+            <div class="m-exp-amt money">${U.formatVND(totalVND)}</div>
+            ${impactHtml}
+          </div>
+        </div>
+
+        ${expanded ? `
+          <div class="m-exp-detail">
+            <div>
+              <div class="breakdown-label mb-2" style="margin-bottom:4px;">Người đã trả</div>
+              <div class="row-wrap" style="gap:5px;">
+                ${Object.entries(normPayers).map(([pid, amt]) => {
+                  const label = pid === C.FUND_ID ? "🏦 Quỹ chung" : (memberMap[pid]?.name || "?");
+                  return `<span class="breakdown-chip"><strong>${U.escapeHTML(label)}</strong>: <span class="money">${U.formatVND(amt)}</span></span>`;
+                }).join("")}
+              </div>
+            </div>
+
+            ${exp.splitType === "itemized" && Array.isArray(exp.items) && exp.items.length ? `
+              <div>
+                <div class="breakdown-label" style="margin-bottom:4px;">Chi tiết món</div>
+                <div class="breakdown-items">
+                  ${exp.items.map((it) => {
+                    const who = (it.memberIds || []).map((id) => memberMap[id]?.name || "?").join(", ");
+                    return `
+                      <div class="breakdown-item-row">
+                        <div style="min-width:0;">
+                          <div class="fw-700 truncate">${U.escapeHTML(it.name || "Món")}</div>
+                          <div class="fs-xs text-muted truncate">${U.escapeHTML(who || "Cả nhóm")}</div>
+                        </div>
+                        <strong class="money">${U.formatVND(it.amount)}</strong>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+              </div>
+            ` : ""}
+
+            ${hasExtras ? `
+              <div class="row-wrap fs-xs text-muted" style="gap:6px;">
+                ${exp.extraPercent ? `<span class="badge">VAT/Phí +${exp.extraPercent}%</span>` : ""}
+                ${exp.extraAmount ? `<span class="badge">Tip/Phí +${U.formatVND(exp.extraAmount)}</span>` : ""}
+                ${exp.discountAmount ? `<span class="badge badge-success">Giảm −${U.formatVND(exp.discountAmount)}</span>` : ""}
+              </div>
+            ` : ""}
+
+            <div>
+              <div class="breakdown-label" style="margin-bottom:4px;">Phần từng người</div>
+              <div class="row-wrap" style="gap:5px;">
+                ${Object.entries(shares).filter(([, v]) => v > 0).map(([mid, amt]) => `
+                  <span class="breakdown-chip">${U.escapeHTML(memberMap[mid]?.name || "?")}: <strong class="money">${U.formatVND(amt)}</strong></span>
+                `).join("")}
+              </div>
+            </div>
+
+            ${exp.note ? `<div class="fs-xs text-muted">📝 ${U.escapeHTML(exp.note)}</div>` : ""}
+
+            ${safeReceipt ? `
+              <button type="button" class="btn btn-xs btn-soft" data-view-receipt="${exp.id}" style="align-self:flex-start;">📷 Xem ảnh hóa đơn</button>
+            ` : ""}
+
+            <div class="m-exp-actions">
+              <button type="button" class="btn btn-xs btn-secondary" data-edit-exp="${exp.id}">✏️ Sửa</button>
+              <button type="button" class="btn btn-xs btn-secondary" data-dup-exp="${exp.id}">📄 Nhân bản</button>
+              <button type="button" class="btn btn-xs btn-danger-soft" data-del-exp="${exp.id}">🗑️ Xóa</button>
+            </div>
+          </div>
+        ` : ""}
+      </div>
+    `;
+  }
+
+  function buildExpenseListHTML(group, summary, prefiltered) {
+    const memberMap = getMemberMap(group);
+    const me = getMyMember(group);
+    const { filtered } = prefiltered || getFilteredExpenses(group, summary);
 
     if (!filtered.length) {
       return `
         <div class="m-card m-empty">
           <div class="em">${group.expenses.length ? "🔎" : "🧾"}</div>
           <h3>${group.expenses.length ? "Không tìm thấy hóa đơn phù hợp" : "Chưa có hóa đơn nào"}</h3>
-          <p>${group.expenses.length ? "Thử đổi từ khóa tìm kiếm hoặc chọn danh mục Tất cả." : "Chạm nút ＋ ở giữa thanh điều hướng để ghi bill đầu tiên."}</p>
+          <p>${group.expenses.length ? "Thử đổi từ khóa, bộ lọc hoặc chọn Tất cả." : "Chạm nút ＋ ở giữa thanh điều hướng để ghi bill đầu tiên."}</p>
           ${group.expenses.length
-            ? `<button type="button" class="btn btn-secondary btn-sm" id="m-clear-filter">Xóa bộ lọc</button>`
+            ? `<button type="button" class="btn btn-secondary btn-sm" id="m-clear-filter">Xóa lọc</button>`
             : `<button type="button" class="btn btn-primary btn-sm" id="m-add-first-bill">＋ Thêm bill đầu tiên</button>`}
         </div>
+      `;
+    }
+
+    if (ui.billSort === "highest") {
+      return `
+        <div class="m-sec-head" style="margin-top:8px;">
+          <span class="m-sec-title">Sắp xếp: Cao nhất → thấp nhất</span>
+          <span class="fs-xs fw-700 text-muted money">${filtered.length} bill</span>
+        </div>
+        ${filtered.map((exp) => renderSingleExpenseCardHTML(exp, summary, memberMap, me)).join("")}
       `;
     }
 
@@ -976,119 +1338,7 @@
           <span class="m-sec-title">${U.escapeHTML(U.formatDateHeading(date))}</span>
           <span class="fs-xs fw-700 text-muted money">${U.formatVND(dayTotal)}</span>
         </div>
-        ${list.map((exp) => {
-          const cat = U.getCategory(exp.category);
-          const totalVND = Math.round(exp.totalVND ?? C.computeExpenseTotal(exp));
-          const shares = summary.expenseShares[exp.id] || {};
-          const rawPayers = (exp.payers || []).filter((p) => Number(p.amount) > 0);
-          const normPayers = rawPayers.length
-            ? C.allocateInteger(totalVND, rawPayers.map((p) => ({ id: p.memberId, weight: Number(p.amount) })))
-            : {};
-
-          const payerText = rawPayers.length > 1
-            ? `${rawPayers.length} người trả`
-            : rawPayers[0]?.memberId === C.FUND_ID
-              ? "🏦 Quỹ chung"
-              : (memberMap[rawPayers[0]?.memberId]?.name || "?");
-
-          const myPaid = me ? (normPayers[me.id] || 0) : 0;
-          const myShare = me ? (shares[me.id] || 0) : 0;
-          const myImpact = myPaid - myShare;
-          const impactHtml = myImpact > 0
-            ? `<div class="m-exp-imp text-pos money">Bạn +${U.formatShortVND(myImpact)}</div>`
-            : myImpact < 0
-              ? `<div class="m-exp-imp text-neg money">Bạn ${U.formatShortVND(myImpact)}</div>`
-              : `<div class="m-exp-imp text-muted">Không dính</div>`;
-
-          const expanded = ui.expandedExpIds.has(exp.id);
-          const hasExtras = Boolean(exp.extraPercent || exp.extraAmount || exp.discountAmount);
-          const safeReceipt = isSafeImage(exp.receiptImage);
-
-          return `
-            <div class="m-exp-card" data-exp-card="${exp.id}">
-              <div class="m-exp-main" data-toggle-exp="${exp.id}">
-                <span class="m-exp-ico" style="background:${cat.bg};color:${cat.color};">${cat.emoji}</span>
-                <div class="m-exp-body">
-                  <div class="m-exp-title">${U.escapeHTML(exp.title)} ${safeReceipt ? `<span title="Có ảnh hóa đơn">📷</span>` : ""}</div>
-                  <div class="m-exp-meta">
-                    <span>${U.escapeHTML(payerText)}</span>
-                    <span>•</span>
-                    <span>${U.escapeHTML(SPLIT_LABELS[exp.splitType] || "Chia đều")}</span>
-                    <span>•</span>
-                    <span>${expanded ? "Thu gọn ▴" : "Chi tiết ▾"}</span>
-                  </div>
-                </div>
-                <div class="m-exp-right">
-                  <div class="m-exp-amt money">${U.formatVND(totalVND)}</div>
-                  ${impactHtml}
-                </div>
-              </div>
-
-              ${expanded ? `
-                <div class="m-exp-detail">
-                  <div>
-                    <div class="breakdown-label mb-2" style="margin-bottom:4px;">Người đã trả</div>
-                    <div class="row-wrap" style="gap:5px;">
-                      ${Object.entries(normPayers).map(([pid, amt]) => {
-                        const label = pid === C.FUND_ID ? "🏦 Quỹ chung" : (memberMap[pid]?.name || "?");
-                        return `<span class="breakdown-chip"><strong>${U.escapeHTML(label)}</strong>: <span class="money">${U.formatVND(amt)}</span></span>`;
-                      }).join("")}
-                    </div>
-                  </div>
-
-                  ${exp.splitType === "itemized" && Array.isArray(exp.items) && exp.items.length ? `
-                    <div>
-                      <div class="breakdown-label" style="margin-bottom:4px;">Chi tiết món</div>
-                      <div class="breakdown-items">
-                        ${exp.items.map((it) => {
-                          const who = (it.memberIds || []).map((id) => memberMap[id]?.name || "?").join(", ");
-                          return `
-                            <div class="breakdown-item-row">
-                              <div style="min-width:0;">
-                                <div class="fw-700 truncate">${U.escapeHTML(it.name || "Món")}</div>
-                                <div class="fs-xs text-muted truncate">${U.escapeHTML(who || "Cả nhóm")}</div>
-                              </div>
-                              <strong class="money">${U.formatVND(it.amount)}</strong>
-                            </div>
-                          `;
-                        }).join("")}
-                      </div>
-                    </div>
-                  ` : ""}
-
-                  ${hasExtras ? `
-                    <div class="row-wrap fs-xs text-muted" style="gap:6px;">
-                      ${exp.extraPercent ? `<span class="badge">VAT/Phí +${exp.extraPercent}%</span>` : ""}
-                      ${exp.extraAmount ? `<span class="badge">Tip/Phí +${U.formatVND(exp.extraAmount)}</span>` : ""}
-                      ${exp.discountAmount ? `<span class="badge badge-success">Giảm −${U.formatVND(exp.discountAmount)}</span>` : ""}
-                    </div>
-                  ` : ""}
-
-                  <div>
-                    <div class="breakdown-label" style="margin-bottom:4px;">Phần từng người</div>
-                    <div class="row-wrap" style="gap:5px;">
-                      ${Object.entries(shares).filter(([, v]) => v > 0).map(([mid, amt]) => `
-                        <span class="breakdown-chip">${U.escapeHTML(memberMap[mid]?.name || "?")}: <strong class="money">${U.formatVND(amt)}</strong></span>
-                      `).join("")}
-                    </div>
-                  </div>
-
-                  ${exp.note ? `<div class="fs-xs text-muted">📝 ${U.escapeHTML(exp.note)}</div>` : ""}
-
-                  ${safeReceipt ? `
-                    <button type="button" class="btn btn-xs btn-soft" data-view-receipt="${exp.id}" style="align-self:flex-start;">📷 Xem ảnh hóa đơn</button>
-                  ` : ""}
-
-                  <div class="m-exp-actions">
-                    <button type="button" class="btn btn-xs btn-secondary" data-edit-exp="${exp.id}">✏️ Sửa</button>
-                    <button type="button" class="btn btn-xs btn-secondary" data-dup-exp="${exp.id}">📄 Nhân bản</button>
-                    <button type="button" class="btn btn-xs btn-danger-soft" data-del-exp="${exp.id}">🗑️ Xóa</button>
-                  </div>
-                </div>
-              ` : ""}
-            </div>
-          `;
-        }).join("")}
+        ${list.map((exp) => renderSingleExpenseCardHTML(exp, summary, memberMap, me)).join("")}
       `;
     }).join("");
   }
@@ -1131,18 +1381,50 @@
       });
     });
     container.querySelector("#m-clear-filter")?.addEventListener("click", () => {
-      ui.search = "";
-      ui.catFilter = "all";
+      resetAllBillFilters();
       render();
     });
     container.querySelector("#m-add-first-bill")?.addEventListener("click", () => openNewExpense());
   }
 
+  function syncBillsFilterToggleUI() {
+    const advCount = getBillsAdvFilterCount();
+    const btn = document.getElementById("m-bill-filter-toggle");
+    const badge = document.getElementById("m-bill-filter-badge");
+    const caret = document.getElementById("m-bill-filter-caret");
+    if (btn) {
+      const active = ui.billFiltersOpen || advCount > 0;
+      btn.style.background = active ? "var(--color-primary-50)" : "var(--bg-surface)";
+      btn.style.borderColor = active ? "var(--color-primary-400)" : "var(--border-subtle)";
+      btn.style.color = active ? "var(--color-primary-700)" : "var(--text-primary)";
+    }
+    if (badge) {
+      badge.textContent = advCount > 0 ? String(advCount) : "";
+      badge.style.display = advCount > 0 ? "inline-flex" : "none";
+    }
+    if (caret) {
+      caret.textContent = ui.billFiltersOpen ? "▴" : "▾";
+    }
+  }
+
   function updateBillsListOnly(group) {
+    const summary = C.computeGroupSummary(group);
+    const res = getFilteredExpenses(group, summary);
+
+    const summaryBar = document.getElementById("m-bill-summary-bar");
+    if (summaryBar) {
+      summaryBar.innerHTML = buildBillsSummaryBarHTML(group, res.filtered.length, res.totalSum);
+      summaryBar.querySelector("#m-summary-clear-filter")?.addEventListener("click", () => {
+        resetAllBillFilters();
+        render();
+      });
+    }
+
+    syncBillsFilterToggleUI();
+
     const box = document.getElementById("m-exp-list-container");
     if (!box) return;
-    const summary = C.computeGroupSummary(group);
-    box.innerHTML = buildExpenseListHTML(group, summary);
+    box.innerHTML = buildExpenseListHTML(group, summary, res);
     bindExpenseListEvents(box, group);
   }
 
@@ -1153,7 +1435,13 @@
       bindNoGroupState(body);
       return;
     }
+    if (ui.billPayer !== "all" && ui.billPayer !== C.FUND_ID && !group.members.some((m) => m.id === ui.billPayer)) {
+      ui.billPayer = "all";
+    }
     const summary = C.computeGroupSummary(group);
+    const res = getFilteredExpenses(group, summary);
+    const advCount = getBillsAdvFilterCount();
+    const hasFundUsed = group.fundEnabled || (group.expenses || []).some((e) => (e.payers || []).some((p) => p.memberId === C.FUND_ID));
     const pct = group.budget > 0 ? Math.min(100, Math.round((summary.totalSpent / group.budget) * 100)) : 0;
     const barClass = group.budget > 0 && summary.totalSpent > group.budget ? "danger" : pct >= 75 ? "warn" : "";
 
@@ -1183,8 +1471,55 @@
         ` : ""}
       </div>
 
-      <div style="position:relative;margin-bottom:10px;">
-        <input type="search" class="input" id="m-bill-search" placeholder="🔎 Tìm tên bill, món ăn, người trả..." value="${U.escapeHTML(ui.search)}" style="height:40px;border-radius:14px;font-size:0.86rem;" />
+      <div class="row" style="gap:8px;margin-bottom:8px;">
+        <input type="search" class="input flex-1" id="m-bill-search" placeholder="🔎 Tìm tên bill, món ăn, người trả..." value="${U.escapeHTML(ui.search)}" style="height:40px;border-radius:14px;font-size:0.84rem;min-width:0;" />
+        <button type="button" id="m-bill-filter-toggle" style="height:40px;padding:0 11px;border-radius:14px;border:1px solid ${ui.billFiltersOpen || advCount > 0 ? "var(--color-primary-400)" : "var(--border-subtle)"};background:${ui.billFiltersOpen || advCount > 0 ? "var(--color-primary-50)" : "var(--bg-surface)"};color:${ui.billFiltersOpen || advCount > 0 ? "var(--color-primary-700)" : "var(--text-primary)"};display:inline-flex;align-items:center;gap:5px;font-size:0.78rem;font-weight:700;white-space:nowrap;flex-shrink:0;">
+          <span>Bộ lọc</span>
+          <span id="m-bill-filter-badge" style="display:${advCount > 0 ? "inline-flex" : "none"};align-items:center;justify-content:center;min-width:17px;height:17px;padding:0 5px;border-radius:999px;background:var(--color-primary-700);color:#fff;font-size:0.65rem;font-weight:800;">${advCount || ""}</span>
+          <span id="m-bill-filter-caret">${ui.billFiltersOpen ? "▴" : "▾"}</span>
+        </button>
+      </div>
+
+      <div id="m-bill-filter-panel" class="m-card" style="display:${ui.billFiltersOpen ? "flex" : "none"};flex-direction:column;gap:10px;padding:12px;margin-bottom:10px;border-radius:16px;">
+        <div class="grid grid-2" style="gap:8px;">
+          <div style="min-width:0;">
+            <label for="m-bf-payer" class="fs-xs text-muted" style="display:block;font-weight:700;margin-bottom:3px;">Người trả</label>
+            <select class="select" id="m-bf-payer" style="height:36px;font-size:0.78rem;padding:0 8px;border-radius:10px;">
+              <option value="all"${ui.billPayer === "all" ? " selected" : ""}>Tất cả người trả</option>
+              ${hasFundUsed ? `<option value="${C.FUND_ID}"${ui.billPayer === C.FUND_ID ? " selected" : ""}>🏦 Quỹ chung</option>` : ""}
+              ${group.members.map((m) => `<option value="${m.id}"${ui.billPayer === m.id ? " selected" : ""}>${U.escapeHTML(m.name)}</option>`).join("")}
+            </select>
+          </div>
+          <div style="min-width:0;">
+            <label for="m-bf-split" class="fs-xs text-muted" style="display:block;font-weight:700;margin-bottom:3px;">Kiểu chia</label>
+            <select class="select" id="m-bf-split" style="height:36px;font-size:0.78rem;padding:0 8px;border-radius:10px;">
+              <option value="all"${ui.billSplit === "all" ? " selected" : ""}>Tất cả kiểu chia</option>
+              ${Object.entries(SPLIT_LABELS).map(([k, lbl]) => `<option value="${k}"${ui.billSplit === k ? " selected" : ""}>${U.escapeHTML(lbl)}</option>`).join("")}
+            </select>
+          </div>
+          <div style="min-width:0;">
+            <label for="m-bf-date" class="fs-xs text-muted" style="display:block;font-weight:700;margin-bottom:3px;">Thời gian</label>
+            <select class="select" id="m-bf-date" style="height:36px;font-size:0.78rem;padding:0 8px;border-radius:10px;">
+              <option value="all"${ui.billDate === "all" ? " selected" : ""}>Tất cả thời gian</option>
+              <option value="today"${ui.billDate === "today" ? " selected" : ""}>Hôm nay</option>
+              <option value="7d"${ui.billDate === "7d" ? " selected" : ""}>7 ngày qua</option>
+              <option value="month"${ui.billDate === "month" ? " selected" : ""}>Tháng này</option>
+            </select>
+          </div>
+          <div style="min-width:0;">
+            <label for="m-bf-sort" class="fs-xs text-muted" style="display:block;font-weight:700;margin-bottom:3px;">Sắp xếp</label>
+            <select class="select" id="m-bf-sort" style="height:36px;font-size:0.78rem;padding:0 8px;border-radius:10px;">
+              <option value="newest"${ui.billSort === "newest" ? " selected" : ""}>Mới nhất</option>
+              <option value="oldest"${ui.billSort === "oldest" ? " selected" : ""}>Cũ nhất</option>
+              <option value="highest"${ui.billSort === "highest" ? " selected" : ""}>Cao nhất</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-wrap" style="gap:6px;">
+          <button type="button" class="m-pill ${ui.billMineOnly ? "active" : ""}" id="m-bf-mine">👤 Liên quan tôi</button>
+          <button type="button" class="m-pill ${ui.billReceiptOnly ? "active" : ""}" id="m-bf-receipt">📷 Có ảnh bill</button>
+          <button type="button" class="m-pill ${ui.billHighOnly ? "active" : ""}" id="m-bf-high">💰 ≥ 500k</button>
+        </div>
       </div>
 
       <div class="m-filter-row" id="m-cat-pills">
@@ -1194,13 +1529,54 @@
         `).join("")}
       </div>
 
-      <div id="m-exp-list-container">${buildExpenseListHTML(group, summary)}</div>
+      <div id="m-bill-summary-bar">${buildBillsSummaryBarHTML(group, res.filtered.length, res.totalSum)}</div>
+      <div id="m-exp-list-container">${buildExpenseListHTML(group, summary, res)}</div>
     `;
 
     bindGroupStrip(body);
     body.querySelector("#m-bills-settings")?.addEventListener("click", () => openEditGroup(group));
     body.querySelector("#m-bills-share")?.addEventListener("click", () => {
       M.openShareModal(group, C.computeGroupSummary(group), state.debtMode !== "direct");
+    });
+
+    body.querySelector("#m-bill-filter-toggle")?.addEventListener("click", () => {
+      ui.billFiltersOpen = !ui.billFiltersOpen;
+      const panel = body.querySelector("#m-bill-filter-panel");
+      if (panel) panel.style.display = ui.billFiltersOpen ? "flex" : "none";
+      syncBillsFilterToggleUI();
+    });
+
+    body.querySelector("#m-bf-payer")?.addEventListener("change", (e) => {
+      ui.billPayer = e.target.value;
+      updateBillsListOnly(group);
+    });
+    body.querySelector("#m-bf-split")?.addEventListener("change", (e) => {
+      ui.billSplit = e.target.value;
+      updateBillsListOnly(group);
+    });
+    body.querySelector("#m-bf-date")?.addEventListener("change", (e) => {
+      ui.billDate = e.target.value;
+      updateBillsListOnly(group);
+    });
+    body.querySelector("#m-bf-sort")?.addEventListener("change", (e) => {
+      ui.billSort = e.target.value;
+      updateBillsListOnly(group);
+    });
+
+    body.querySelector("#m-bf-mine")?.addEventListener("click", (e) => {
+      ui.billMineOnly = !ui.billMineOnly;
+      e.currentTarget.classList.toggle("active", ui.billMineOnly);
+      updateBillsListOnly(group);
+    });
+    body.querySelector("#m-bf-receipt")?.addEventListener("click", (e) => {
+      ui.billReceiptOnly = !ui.billReceiptOnly;
+      e.currentTarget.classList.toggle("active", ui.billReceiptOnly);
+      updateBillsListOnly(group);
+    });
+    body.querySelector("#m-bf-high")?.addEventListener("click", (e) => {
+      ui.billHighOnly = !ui.billHighOnly;
+      e.currentTarget.classList.toggle("active", ui.billHighOnly);
+      updateBillsListOnly(group);
     });
 
     const searchInput = body.querySelector("#m-bill-search");
@@ -1215,6 +1591,11 @@
         body.querySelectorAll("[data-cat]").forEach((p) => p.classList.toggle("active", p === pill));
         updateBillsListOnly(group);
       });
+    });
+
+    body.querySelector("#m-summary-clear-filter")?.addEventListener("click", () => {
+      resetAllBillFilters();
+      render();
     });
 
     bindExpenseListEvents(body.querySelector("#m-exp-list-container"), group);
@@ -1247,6 +1628,37 @@
     const directCount = summary.directDebts.length;
     const simpCount = summary.simplifiedDebts.length;
     const settlements = [...(group.settlements || [])].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+    if (ui.debtMember !== "all" && !group.members.some((m) => m.id === ui.debtMember)) {
+      ui.debtMember = "all";
+    }
+    const debtFilterPills = [
+      { id: "all", label: "Tất cả" },
+      { id: "mine", label: "Liên quan tôi" },
+      { id: "pay", label: "Tôi cần trả" },
+      { id: "receive", label: "Tôi nhận lại" },
+    ];
+    const filteredDebts = activeDebts
+      .map((d, origIdx) => ({ d, origIdx }))
+      .filter(({ d }) => {
+        if (ui.debtFilter === "mine" && !(me && (d.from === me.id || d.to === me.id))) return false;
+        if (ui.debtFilter === "pay" && !(me && d.from === me.id)) return false;
+        if (ui.debtFilter === "receive" && !(me && d.to === me.id)) return false;
+        if (group.members.length >= 3 && ui.debtMember !== "all" && d.from !== ui.debtMember && d.to !== ui.debtMember) return false;
+        return true;
+      });
+    const isDebtFiltered = ui.debtFilter !== "all" || (group.members.length >= 3 && ui.debtMember !== "all");
+
+    const showSettleFilter = settlements.length >= 2;
+    const settleMethodPills = [
+      { id: "all", label: "Tất cả" },
+      { id: "VietQR", label: "VietQR" },
+      { id: "Tiền mặt", label: "Tiền mặt" },
+      { id: "MoMo / ZaloPay", label: "MoMo / ZaloPay" },
+    ];
+    const filteredSettlements = showSettleFilter
+      ? settlements.filter((st) => matchesSettlementMethod(st, ui.settleMethod))
+      : settlements;
 
     body.innerHTML = `
       ${renderGroupStrip()}
@@ -1294,10 +1706,30 @@
         </div>
       ` : `
         <div class="m-sec-head">
-          <h2 class="m-sec-title">Cần chuyển khoản (${activeDebts.length})</h2>
+          <h2 class="m-sec-title">Cần chuyển khoản (${isDebtFiltered ? `${filteredDebts.length}/${activeDebts.length}` : activeDebts.length})</h2>
           <button type="button" class="m-sec-link" id="m-debt-share">📤 Gửi cả nhóm</button>
         </div>
-        ${activeDebts.map((d, idx) => {
+        <div class="m-filter-row" id="m-debt-filter-pills">
+          ${debtFilterPills.map((p) => `
+            <button type="button" class="m-pill ${ui.debtFilter === p.id ? "active" : ""}" data-debt-filter="${p.id}">${p.label}</button>
+          `).join("")}
+        </div>
+        ${group.members.length >= 3 ? `
+          <div style="margin-bottom:10px;">
+            <select class="select" id="m-debt-member" aria-label="Lọc công nợ theo thành viên" style="height:36px;font-size:0.8rem;padding:0 10px;border-radius:12px;">
+              <option value="all"${ui.debtMember === "all" ? " selected" : ""}>👥 Tất cả thành viên</option>
+              ${group.members.map((m) => `<option value="${m.id}"${ui.debtMember === m.id ? " selected" : ""}>Liên quan đến: ${U.escapeHTML(m.name)}</option>`).join("")}
+            </select>
+          </div>
+        ` : ""}
+        ${filteredDebts.length === 0 ? `
+          <div class="m-card m-empty" style="padding:18px 14px;margin-bottom:10px;">
+            <div class="em">🔎</div>
+            <h3>Không có khoản nợ khớp bộ lọc</h3>
+            <p>Thử đổi chế độ lọc hoặc chọn tất cả thành viên.</p>
+            <button type="button" class="btn btn-secondary btn-sm" id="m-debt-clear-filter">Xóa lọc</button>
+          </div>
+        ` : filteredDebts.map(({ d, origIdx }) => {
           const fromM = memberMap[d.from];
           const toM = memberMap[d.to];
           if (!fromM || !toM) return "";
@@ -1329,8 +1761,8 @@
                 ${isMine ? `<span class="badge badge-primary">${d.from === me.id ? "Bạn cần trả" : "Bạn nhận lại"}</span>` : ""}
               </div>
               <div class="m-debt-btns">
-                <button type="button" class="btn btn-sm btn-secondary" data-remind-idx="${idx}">💬 Nhắc 1-1</button>
-                <button type="button" class="btn btn-sm btn-primary" data-settle-idx="${idx}">💸 VietQR</button>
+                <button type="button" class="btn btn-sm btn-secondary" data-remind-idx="${origIdx}">💬 Nhắc 1-1</button>
+                <button type="button" class="btn btn-sm btn-primary" data-settle-idx="${origIdx}">💸 VietQR</button>
               </div>
             </div>
           `;
@@ -1363,17 +1795,30 @@
       </div>
 
       <div class="m-sec-head">
-        <h2 class="m-sec-title">Lịch sử đã thanh toán (${settlements.length})</h2>
+        <h2 class="m-sec-title">Lịch sử đã thanh toán (${showSettleFilter && ui.settleMethod !== "all" ? `${filteredSettlements.length}/${settlements.length}` : settlements.length})</h2>
       </div>
+      ${showSettleFilter ? `
+        <div class="m-filter-row" id="m-settle-method-pills">
+          ${settleMethodPills.map((p) => `
+            <button type="button" class="m-pill ${ui.settleMethod === p.id ? "active" : ""}" data-settle-method="${U.escapeHTML(p.id)}">${U.escapeHTML(p.label)}</button>
+          `).join("")}
+        </div>
+      ` : ""}
       ${settlements.length === 0 ? `
         <div class="m-card fs-xs text-muted" style="text-align:center;">Chưa có khoản thanh toán nào được xác nhận.</div>
+      ` : filteredSettlements.length === 0 ? `
+        <div class="m-card" style="text-align:center;padding:16px 14px;">
+          <div class="fs-xs text-muted mb-2">Không có giao dịch nào với phương thức "${U.escapeHTML(ui.settleMethod)}".</div>
+          <button type="button" class="btn btn-xs btn-secondary" id="m-settle-clear-filter">Xóa lọc</button>
+        </div>
       ` : `
         <div class="m-card" style="padding:4px 14px;">
-          ${settlements.map((st) => {
+          ${filteredSettlements.map((st, idx) => {
             const fm = memberMap[st.from]?.name || "?";
             const tm = memberMap[st.to]?.name || "?";
+            const isLast = idx === filteredSettlements.length - 1;
             return `
-              <div class="row-between" style="padding:10px 0;border-bottom:1px solid var(--border-subtle);gap:8px;flex-wrap:wrap;">
+              <div class="row-between" style="padding:10px 0;${isLast ? "" : "border-bottom:1px solid var(--border-subtle);"}gap:8px;flex-wrap:wrap;">
                 <div style="min-width:0;flex:1;">
                   <div class="fs-sm fw-700">${U.escapeHTML(fm)} → ${U.escapeHTML(tm)}</div>
                   <div class="fs-xs text-muted">${U.escapeHTML(U.formatDate(st.date))} · ${U.escapeHTML(st.method || "Chuyển khoản")}${st.note ? ` · ${U.escapeHTML(st.note)}` : ""}</div>
@@ -1395,6 +1840,32 @@
     if (balItems.length) balItems[balItems.length - 1].style.borderBottom = "none";
 
     bindGroupStrip(body);
+
+    body.querySelectorAll("[data-debt-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        ui.debtFilter = btn.dataset.debtFilter;
+        render();
+      });
+    });
+    body.querySelector("#m-debt-member")?.addEventListener("change", (e) => {
+      ui.debtMember = e.target.value;
+      render();
+    });
+    body.querySelector("#m-debt-clear-filter")?.addEventListener("click", () => {
+      ui.debtFilter = "all";
+      ui.debtMember = "all";
+      render();
+    });
+    body.querySelectorAll("[data-settle-method]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        ui.settleMethod = btn.dataset.settleMethod;
+        render();
+      });
+    });
+    body.querySelector("#m-settle-clear-filter")?.addEventListener("click", () => {
+      ui.settleMethod = "all";
+      render();
+    });
 
     body.querySelectorAll("[data-debt-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1725,8 +2196,25 @@
 
     const summary = C.computeGroupSummary(group);
     const memberMap = getMemberMap(group);
+    const target = Number(group.fundTargetPerMember) || 0;
     const contribs = [...(group.fundContributions || [])].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     const fundExpenses = (group.expenses || []).filter((e) => (e.payers || []).some((p) => p.memberId === C.FUND_ID));
+
+    if (ui.fundMemberFilter !== "all" && !group.members.some((m) => m.id === ui.fundMemberFilter)) {
+      ui.fundMemberFilter = "all";
+    }
+    const filteredFundMembers = target > 0
+      ? group.members.filter((m) => {
+          const paid = summary.fundByMember[m.id] || 0;
+          if (ui.fundProgressFilter === "unpaid") return paid < target;
+          if (ui.fundProgressFilter === "done") return paid >= target;
+          return true;
+        })
+      : group.members;
+    const filteredContribs = ui.fundMemberFilter === "all"
+      ? contribs
+      : contribs.filter((c) => c.memberId === ui.fundMemberFilter);
+    const filteredContribSum = filteredContribs.reduce((s, c) => s + Math.round(Number(c.amount) || 0), 0);
 
     body.innerHTML = `
       ${backBtnHtml()}
@@ -1769,10 +2257,21 @@
         <div class="m-sec-head">
           <h2 class="m-sec-title">Tiến độ đóng quỹ &amp; Hoàn quỹ dự kiến</h2>
         </div>
+        ${target > 0 ? `
+          <div class="m-filter-row" id="m-fund-progress-pills">
+            <button type="button" class="m-pill ${ui.fundProgressFilter === "all" ? "active" : ""}" data-fund-prog="all">Tất cả</button>
+            <button type="button" class="m-pill ${ui.fundProgressFilter === "unpaid" ? "active" : ""}" data-fund-prog="unpaid">Chưa đủ</button>
+            <button type="button" class="m-pill ${ui.fundProgressFilter === "done" ? "active" : ""}" data-fund-prog="done">Đã đủ</button>
+          </div>
+        ` : ""}
         <div class="m-card" style="margin-bottom:12px;">
-          ${group.members.map((m) => {
+          ${filteredFundMembers.length === 0 ? `
+            <div style="text-align:center;padding:10px 4px;">
+              <div class="fs-xs text-muted mb-2">${ui.fundProgressFilter === "unpaid" ? "Tất cả thành viên đã đóng đủ quỹ! 🎉" : "Chưa có thành viên nào đóng đủ mức quỹ."}</div>
+              <button type="button" class="btn btn-xs btn-secondary" id="m-fund-prog-clear">Xem tất cả</button>
+            </div>
+          ` : filteredFundMembers.map((m) => {
             const paid = summary.fundByMember[m.id] || 0;
-            const target = Number(group.fundTargetPerMember) || 0;
             const refund = summary.fundRefundShares?.[m.id] || 0;
             const pct = target > 0 ? Math.min(100, Math.round((paid / target) * 100)) : (paid > 0 ? 100 : 0);
             return `
@@ -1792,14 +2291,29 @@
         </div>
 
         <div class="m-sec-head">
-          <h2 class="m-sec-title">Khoản đóng quỹ (${contribs.length})</h2>
+          <h2 class="m-sec-title">Khoản đóng quỹ (${ui.fundMemberFilter !== "all" ? `${filteredContribs.length}/${contribs.length}` : contribs.length})</h2>
         </div>
-        ${contribs.length === 0 ? `<div class="m-card fs-xs text-muted" style="text-align:center;">Chưa có khoản đóng quỹ nào.</div>` : `
+        ${contribs.length > 0 ? `
+          <div class="row-between" style="gap:8px;margin-bottom:8px;">
+            <select class="select flex-1" id="m-fund-member-filter" aria-label="Lọc khoản đóng quỹ theo thành viên" style="height:36px;font-size:0.78rem;padding:0 8px;border-radius:11px;min-width:0;">
+              <option value="all"${ui.fundMemberFilter === "all" ? " selected" : ""}>Tất cả thành viên</option>
+              ${group.members.map((m) => `<option value="${m.id}"${ui.fundMemberFilter === m.id ? " selected" : ""}>${U.escapeHTML(m.name)}</option>`).join("")}
+            </select>
+            <span class="badge badge-success money" style="flex-shrink:0;padding:6px 10px;">Tổng ${U.formatVND(filteredContribSum)}</span>
+          </div>
+        ` : ""}
+        ${contribs.length === 0 ? `<div class="m-card fs-xs text-muted" style="text-align:center;">Chưa có khoản đóng quỹ nào.</div>` : filteredContribs.length === 0 ? `
+          <div class="m-card" style="text-align:center;padding:16px 14px;margin-bottom:12px;">
+            <div class="fs-xs text-muted mb-2">${U.escapeHTML(memberMap[ui.fundMemberFilter]?.name || "Thành viên này")} chưa có khoản đóng quỹ nào.</div>
+            <button type="button" class="btn btn-xs btn-secondary" id="m-fund-mem-clear">Xóa lọc</button>
+          </div>
+        ` : `
           <div class="m-card" style="padding:4px 14px;margin-bottom:12px;">
-            ${contribs.map((c) => {
+            ${filteredContribs.map((c, idx) => {
               const cm = memberMap[c.memberId];
+              const isLast = idx === filteredContribs.length - 1;
               return `
-              <div class="row-between" style="padding:9px 0;border-bottom:1px solid var(--border-subtle);gap:8px;flex-wrap:wrap;">
+              <div class="row-between" style="padding:9px 0;${isLast ? "" : "border-bottom:1px solid var(--border-subtle);"}gap:8px;flex-wrap:wrap;">
                 <div class="row" style="gap:8px;min-width:0;flex:1;">
                   ${U.renderAvatarHTML(cm, { sizeClass: "avatar-sm", extraStyle: "border:none;width:28px;height:28px;flex-shrink:0;" })}
                   <div style="min-width:0;">
@@ -1848,6 +2362,25 @@
 
     bindBackBtn(body);
     bindGroupStrip(body);
+
+    body.querySelectorAll("[data-fund-prog]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        ui.fundProgressFilter = btn.dataset.fundProg;
+        render();
+      });
+    });
+    body.querySelector("#m-fund-prog-clear")?.addEventListener("click", () => {
+      ui.fundProgressFilter = "all";
+      render();
+    });
+    body.querySelector("#m-fund-member-filter")?.addEventListener("change", (e) => {
+      ui.fundMemberFilter = e.target.value;
+      render();
+    });
+    body.querySelector("#m-fund-mem-clear")?.addEventListener("click", () => {
+      ui.fundMemberFilter = "all";
+      render();
+    });
 
     body.querySelector("#m-fund-toggle")?.addEventListener("click", () => {
       S.snapshot(state);
@@ -1910,6 +2443,20 @@
       return;
     }
     const summary = C.computeGroupSummary(group);
+    const memberFilterPills = [
+      { id: "all", label: "Tất cả" },
+      { id: "receive", label: "Nhận lại (+)" },
+      { id: "pay", label: "Cần trả (−)" },
+      { id: "missing_bank", label: "Thiếu STK" },
+    ];
+    const filteredMembers = group.members.filter((m) => {
+      const bal = Math.round(summary.balances[m.id] || 0);
+      const hasBank = Boolean(m.bankCode && m.accountNo);
+      if (ui.memberFilter === "receive") return bal > 0;
+      if (ui.memberFilter === "pay") return bal < 0;
+      if (ui.memberFilter === "missing_bank") return !hasBank;
+      return true;
+    });
 
     body.innerHTML = `
       ${backBtnHtml()}
@@ -1917,8 +2464,22 @@
 
       <button type="button" class="btn btn-primary btn-block mb-3" id="m-add-member">＋ Thêm thành viên mới</button>
 
+      <div class="m-filter-row" id="m-member-filter-pills">
+        ${memberFilterPills.map((p) => `
+          <button type="button" class="m-pill ${ui.memberFilter === p.id ? "active" : ""}" data-member-filter="${p.id}">${p.label}</button>
+        `).join("")}
+      </div>
+
+      ${filteredMembers.length === 0 ? `
+        <div class="m-card m-empty" style="padding:18px 14px;">
+          <div class="em">🔎</div>
+          <h3>Không có thành viên khớp bộ lọc</h3>
+          <p>Thử chọn tiêu chí lọc khác hoặc xem tất cả thành viên.</p>
+          <button type="button" class="btn btn-secondary btn-sm" id="m-member-clear-filter">Xóa lọc</button>
+        </div>
+      ` : `
       <div class="stack-sm">
-        ${group.members.map((m) => {
+        ${filteredMembers.map((m) => {
           const paid = summary.paidByMember[m.id] || 0;
           const consumed = summary.consumedByMember[m.id] || 0;
           const bal = summary.balances[m.id] || 0;
@@ -1951,10 +2512,22 @@
           `;
         }).join("")}
       </div>
+      `}
     `;
 
     bindBackBtn(body);
     bindGroupStrip(body);
+
+    body.querySelectorAll("[data-member-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        ui.memberFilter = btn.dataset.memberFilter;
+        render();
+      });
+    });
+    body.querySelector("#m-member-clear-filter")?.addEventListener("click", () => {
+      ui.memberFilter = "all";
+      render();
+    });
 
     body.querySelector("#m-add-member")?.addEventListener("click", () => {
       M.openMemberModal(null, (mem) => {
@@ -2333,32 +2906,34 @@
   }
 
   /* ---- Subview: Activity (Lịch sử hoạt động) ---- */
-  function renderActivitySubview(body) {
-    const group = getActiveGroup();
-    if (!group) {
-      body.innerHTML = backBtnHtml() + renderNoGroupState();
-      bindBackBtn(body);
-      bindNoGroupState(body);
-      return;
-    }
+  function buildActivityListHTML(group) {
     const items = group.activity || [];
-    body.innerHTML = `
-      ${backBtnHtml()}
-      ${renderGroupStrip()}
-      ${items.length === 0 ? `
-        <div class="m-card m-empty">
-          <div class="em">🕒</div>
-          <h3>Chưa có hoạt động nào</h3>
-          <p>Mọi thao tác thêm bill, đóng quỹ và thanh toán sẽ hiện tại đây.</p>
+    const q = U.removeDiacritics(ui.actSearch || "").toLowerCase().trim();
+    const filtered = items
+      .map((a, idx) => ({ a, idx }))
+      .filter(({ a }) => {
+        if (ui.actFilter !== "all" && classifyActivity(a) !== ui.actFilter) return false;
+        if (!q) return true;
+        return U.removeDiacritics(a.text || "").toLowerCase().includes(q);
+      });
+    const isFiltered = ui.actFilter !== "all" || Boolean(q);
+
+    return `
+      <div class="m-sec-head" style="margin-top:4px;">
+        <h2 class="m-sec-title">Nhật ký (${isFiltered ? `${filtered.length}/${items.length}` : items.length})</h2>
+        <button type="button" class="btn btn-xs btn-danger-soft" id="m-clear-activity">Xóa hết nhật ký</button>
+      </div>
+      ${filtered.length === 0 ? `
+        <div class="m-card m-empty" style="padding:18px 14px;">
+          <div class="em">🔎</div>
+          <h3>Không tìm thấy hoạt động phù hợp</h3>
+          <p>Thử đổi từ khóa tìm kiếm hoặc chọn danh mục Tất cả.</p>
+          <button type="button" class="btn btn-secondary btn-sm" id="m-act-clear-filter">Xóa lọc</button>
         </div>
       ` : `
-        <div class="m-sec-head" style="margin-top:4px;">
-          <h2 class="m-sec-title">Nhật ký (${items.length})</h2>
-          <button type="button" class="btn btn-xs btn-danger-soft" id="m-clear-activity">Xóa hết nhật ký</button>
-        </div>
         <div class="m-card" style="padding:4px 14px;">
           <div class="timeline">
-            ${items.map((a, idx) => {
+            ${filtered.map(({ a, idx }) => {
               const key = a.id || `__idx_${idx}`;
               return `
               <div class="timeline-item" style="align-items:flex-start;">
@@ -2375,10 +2950,11 @@
         </div>
       `}
     `;
-    bindBackBtn(body);
-    bindGroupStrip(body);
+  }
 
-    body.querySelectorAll("[data-del-activity]").forEach((btn) => {
+  function bindActivityListEvents(container, group) {
+    const items = group.activity || [];
+    container.querySelectorAll("[data-del-activity]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.dataset.delActivity;
         let idx = -1;
@@ -2396,7 +2972,19 @@
       });
     });
 
-    body.querySelector("#m-clear-activity")?.addEventListener("click", () => {
+    container.querySelector("#m-act-clear-filter")?.addEventListener("click", () => {
+      ui.actSearch = "";
+      ui.actFilter = "all";
+      const inp = document.getElementById("m-act-search");
+      if (inp) inp.value = "";
+      document.querySelectorAll("[data-act-filter]").forEach((p) => {
+        p.classList.toggle("active", p.dataset.actFilter === "all");
+      });
+      container.innerHTML = buildActivityListHTML(group);
+      bindActivityListEvents(container, group);
+    });
+
+    container.querySelector("#m-clear-activity")?.addEventListener("click", () => {
       openConfirmSheet({
         title: "Xóa hết nhật ký hoạt động?",
         message: `Toàn bộ ${items.length} dòng nhật ký trong nhóm "${group.name}" sẽ bị xóa (có thể bấm Hoàn tác).`,
@@ -2411,6 +2999,70 @@
         },
       });
     });
+  }
+
+  function renderActivitySubview(body) {
+    const group = getActiveGroup();
+    if (!group) {
+      body.innerHTML = backBtnHtml() + renderNoGroupState();
+      bindBackBtn(body);
+      bindNoGroupState(body);
+      return;
+    }
+    const items = group.activity || [];
+    const actFilterPills = [
+      { id: "all", label: "Tất cả" },
+      { id: "bill", label: "Hóa đơn" },
+      { id: "settle", label: "Thanh toán" },
+      { id: "fund", label: "Quỹ" },
+      { id: "member", label: "Thành viên" },
+    ];
+    body.innerHTML = `
+      ${backBtnHtml()}
+      ${renderGroupStrip()}
+      ${items.length === 0 ? `
+        <div class="m-card m-empty">
+          <div class="em">🕒</div>
+          <h3>Chưa có hoạt động nào</h3>
+          <p>Mọi thao tác thêm bill, đóng quỹ và thanh toán sẽ hiện tại đây.</p>
+        </div>
+      ` : `
+        <div style="margin-bottom:8px;">
+          <input type="search" class="input" id="m-act-search" placeholder="🔎 Tìm trong lịch sử hoạt động..." value="${U.escapeHTML(ui.actSearch)}" style="height:38px;border-radius:13px;font-size:0.84rem;" />
+        </div>
+        <div class="m-filter-row" id="m-act-filter-pills">
+          ${actFilterPills.map((p) => `
+            <button type="button" class="m-pill ${ui.actFilter === p.id ? "active" : ""}" data-act-filter="${p.id}">${p.label}</button>
+          `).join("")}
+        </div>
+        <div id="m-activity-list-container">${buildActivityListHTML(group)}</div>
+      `}
+    `;
+    bindBackBtn(body);
+    bindGroupStrip(body);
+
+    const updateActivityListOnly = () => {
+      const box = body.querySelector("#m-activity-list-container");
+      if (!box) return;
+      box.innerHTML = buildActivityListHTML(group);
+      bindActivityListEvents(box, group);
+    };
+
+    body.querySelector("#m-act-search")?.addEventListener("input", (e) => {
+      ui.actSearch = e.target.value;
+      updateActivityListOnly();
+    });
+
+    body.querySelectorAll("[data-act-filter]").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        ui.actFilter = pill.dataset.actFilter;
+        body.querySelectorAll("[data-act-filter]").forEach((p) => p.classList.toggle("active", p === pill));
+        updateActivityListOnly();
+      });
+    });
+
+    const listBox = body.querySelector("#m-activity-list-container");
+    if (listBox) bindActivityListEvents(listBox, group);
   }
 
   /* ------------------------------------------------------------------------
