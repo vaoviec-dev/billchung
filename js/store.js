@@ -20,67 +20,30 @@ window.BillStore = (function () {
   function createDemoState() {
     const sample = {
       id: "grp_mau",
-      name: "Ăn uống cuối tuần",
-      emoji: "🍜",
+      name: "Edit Name!",
+      emoji: "🍻",
       color: "#0f766e",
-      description: "Ví dụ mẫu đơn giản: 3 bạn đi ăn lẩu và uống cà phê",
+      description: "Nhóm mặc định 6 thành viên đã điền sẵn ngân hàng & STK VietQR",
       currency: "VND",
-      budget: 1000000,
+      budget: 0,
       archived: false,
-      createdAt: Date.now() - 86400000 * 2,
+      createdAt: Date.now(),
       fundEnabled: false,
       fundTargetPerMember: 0,
-      fundHolderId: "m_an",
+      fundHolderId: "m_trung",
       members: [
-        { id: "m_an", name: "An", color: "#0f766e", bankCode: "MB", accountNo: "0988123456", accountName: "NGUYEN VAN AN" },
-        { id: "m_binh", name: "Bình", color: "#2563eb", bankCode: "VCB", accountNo: "1023456789", accountName: "TRAN THI BINH" },
-        { id: "m_chi", name: "Chi", color: "#db2777", bankCode: "", accountNo: "", accountName: "" },
+        { id: "m_trung", name: "Trung", color: "#0f766e", bankCode: "TCB", accountNo: "99999967899", accountName: "" },
+        { id: "m_tai", name: "Tài", color: "#2563eb", bankCode: "VCB", accountNo: "1044009778", accountName: "" },
+        { id: "m_son", name: "Sơn", color: "#7c3aed", bankCode: "BIDV", accountNo: "63510000762848", accountName: "" },
+        { id: "m_y", name: "Ý", color: "#db2777", bankCode: "CIMB", accountNo: "00336502032202", accountName: "" },
+        { id: "m_huy", name: "Huy", color: "#ea580c", bankCode: "TCB", accountNo: "3664337910", accountName: "" },
+        { id: "m_huan", name: "Huân", color: "#059669", bankCode: "TCB", accountNo: "612188889999", accountName: "" },
       ],
       fundContributions: [],
-      expenses: [
-        {
-          id: "exp_mau_1",
-          title: "Ăn lẩu hải sản",
-          category: "food",
-          date: offsetDate(1),
-          amount: 600000,
-          subtotal: 600000,
-          extraAmount: 0,
-          extraPercent: 0,
-          discountAmount: 0,
-          currency: "VND",
-          exchangeRate: 1,
-          totalVND: 600000,
-          payers: [{ memberId: "m_an", amount: 600000 }],
-          splitType: "equal",
-          participants: ["m_an", "m_binh", "m_chi"],
-          note: "An trả trước 600k, chia đều 3 người (200k/người).",
-          createdAt: Date.now() - 86400000,
-        },
-        {
-          id: "exp_mau_2",
-          title: "Cà phê sau bữa ăn",
-          category: "drink",
-          date: offsetDate(0),
-          amount: 150000,
-          subtotal: 150000,
-          extraAmount: 0,
-          extraPercent: 0,
-          discountAmount: 0,
-          currency: "VND",
-          exchangeRate: 1,
-          totalVND: 150000,
-          payers: [{ memberId: "m_binh", amount: 150000 }],
-          splitType: "equal",
-          participants: ["m_an", "m_binh", "m_chi"],
-          note: "Bình trả trước 150k, chia đều 3 người (50k/người).",
-          createdAt: Date.now() - 3600000 * 2,
-        },
-      ],
+      expenses: [],
       settlements: [],
       activity: [
-        { id: "act_m1", icon: "🍜", text: "An trả bill Ăn lẩu hải sản (600.000đ)", ts: Date.now() - 86400000 },
-        { id: "act_m2", icon: "☕", text: "Bình trả bill Cà phê sau bữa ăn (150.000đ)", ts: Date.now() - 3600000 * 2 },
+        { id: "act_m1", icon: "👥", text: "Đã nạp nhóm Edit Name! với 6 thành viên kèm STK VietQR", ts: Date.now() },
       ],
     };
 
@@ -89,9 +52,9 @@ window.BillStore = (function () {
       theme: "light",
       activeView: "group",
       activeGroupId: sample.id,
-      activeTab: "expenses",
+      activeTab: "members",
       debtMode: "simplified",
-      currentUserName: "An",
+      currentUserName: "Trung",
       groups: [sample],
     };
   }
@@ -267,6 +230,7 @@ window.BillStore = (function () {
     const demo = createDemoState();
     demo.theme = document.documentElement.getAttribute("data-theme") || "light";
     save(demo);
+    syncContactsFromGroups(demo.groups);
     return demo;
   }
 

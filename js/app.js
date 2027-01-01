@@ -2504,7 +2504,10 @@ window.BillApp = (function () {
           <h3 style="margin:0;font-size:1.05rem;font-weight:800;">Thành viên (${members.length})</h3>
           <div class="fs-xs text-muted">Cập nhật số tài khoản ngân hàng để tự động tạo mã VietQR khi thanh toán</div>
         </div>
-        <button type="button" class="btn btn-sm btn-primary no-print" id="add-member-btn">＋ Thêm thành viên</button>
+        <div class="row no-print" style="gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-soft" id="mem-load-demo-btn">🔄 Nạp dữ liệu mẫu</button>
+          <button type="button" class="btn btn-sm btn-primary" id="add-member-btn">＋ Thêm thành viên</button>
+        </div>
       </div>
 
       <div class="compact-filter-bar mb-3 no-print">
@@ -2647,6 +2650,20 @@ window.BillApp = (function () {
     };
 
     document.getElementById("add-member-btn")?.addEventListener("click", () => openMemberEditor(group, null));
+    document.getElementById("mem-load-demo-btn")?.addEventListener("click", () => {
+      openConfirmModal({
+        title: "Nạp nhóm mẫu Edit Name!?",
+        message: "Toàn bộ dữ liệu hiện tại sẽ được thay bằng nhóm Edit Name! gồm 6 thành viên (Trung, Tài, Sơn, Ý, Huy, Huân) đã điền sẵn ngân hàng & STK VietQR.",
+        confirmLabel: "Nạp dữ liệu mẫu",
+        onConfirm: () => {
+          S.snapshot(state);
+          state = S.resetToDemo();
+          applyTheme(state.theme);
+          render();
+          toast("Đã nạp nhóm Edit Name! (6 thành viên + STK) ✓", { undo: true });
+        },
+      });
+    });
     document.getElementById("member-search-input")?.addEventListener("input", (e) => {
       ui.memberSearch = e.target.value;
       drawMembers();
@@ -3414,14 +3431,14 @@ window.BillApp = (function () {
     document.getElementById("btn-reset-demo").onclick = () => {
       openConfirmModal({
         title: "Khôi phục dữ liệu mẫu?",
-        message: "Toàn bộ dữ liệu hiện tại sẽ được thay bằng 1 nhóm mẫu đơn giản (Ăn uống cuối tuần: 3 bạn, 2 hóa đơn).",
+        message: "Toàn bộ dữ liệu hiện tại sẽ được thay bằng nhóm Edit Name! gồm 6 thành viên (Trung, Tài, Sơn, Ý, Huy, Huân) kèm ngân hàng & STK VietQR.",
         confirmLabel: "Khôi phục mẫu",
         onConfirm: () => {
           S.snapshot(state);
           state = S.resetToDemo();
           applyTheme(state.theme);
           render();
-          toast("Đã khôi phục dữ liệu mẫu ✓", { undo: true });
+          toast("Đã nạp nhóm Edit Name! (6 thành viên + STK) ✓", { undo: true });
         },
       });
     };
