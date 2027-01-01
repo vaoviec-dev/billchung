@@ -198,7 +198,7 @@ window.BillApp = (function () {
       if (active && g.id === active.id) continue;
       for (const m of g.members || []) add(m.name);
     }
-    if (!seen.size) add(state.currentUserName || "Trung");
+    if (!seen.size) return [];
     return Array.from(seen.values());
   }
 
@@ -764,9 +764,9 @@ window.BillApp = (function () {
     } else {
       const allNames = collectAllUserNames();
       const curKey = normName(state.currentUserName);
-      whoSelect.innerHTML = allNames
-        .map((name) => `<option value="${U.escapeHTML(name)}" ${normName(name) === curKey ? "selected" : ""}>${U.escapeHTML(name)}</option>`)
-        .join("");
+      whoSelect.innerHTML = allNames.length
+        ? allNames.map((name) => `<option value="${U.escapeHTML(name)}" ${normName(name) === curKey ? "selected" : ""}>${U.escapeHTML(name)}</option>`).join("")
+        : `<option value="">Chưa có thành viên</option>`;
     }
 
     const activeGroups = state.groups.filter((g) => !g.archived);

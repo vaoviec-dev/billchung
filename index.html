@@ -24,7 +24,7 @@
   <script>
     (function () {
       try {
-        var raw = localStorage.getItem("billchung_state_v1");
+        var raw = localStorage.getItem("billchung_state_v2");
         if (raw) {
           var parsed = JSON.parse(raw);
           if (parsed && (parsed.theme === "dark" || parsed.theme === "light")) {
@@ -102,13 +102,13 @@
   <!-- Application Scripts (strict dependency order) -->
   <script src="js/utils.js?v=4"></script>
   <script src="js/calc.js?v=4"></script>
-  <script src="js/store.js?v=4"></script>
+  <script src="js/store.js?v=10"></script>
   <script src="js/charts.js?v=4"></script>
   <script src="js/report.js?v=5"></script>
-  <script src="js/excel.js?v=8"></script>
   <script src="js/cloud.js?v=5"></script>
+  <script src="js/excel.js?v=8"></script>
   <script src="js/scanner.js?v=7"></script>
-  <script src="js/ui-modals.js?v=8"></script>
-  <script src="js/app.js?v=9"></script>
+  <script src="js/ui-modals.js?v=10"></script>
+  <script src="js/app.js?v=10"></script>
 </body>
 </html>

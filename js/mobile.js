@@ -639,13 +639,10 @@
     renderOnboarding();
     if (mode === "create") {
       openCreateGroup();
-    } else if (mode === "demo" && state.groups.length === 0) {
-      state = S.resetToDemo();
-      applyTheme();
+    } else {
       ui.tab = "home";
       ui.subview = null;
       render();
-      toast("Đã nạp dữ liệu mẫu để bạn trải nghiệm!");
     }
   }
 
@@ -664,7 +661,7 @@
     }
     const step = ONBOARD_STEPS[ui.onboardStep] || ONBOARD_STEPS[0];
     const isLast = ui.onboardStep === ONBOARD_STEPS.length - 1;
-    const demoBtnLabel = state.groups.length > 0 ? "Bắt đầu dùng ngay" : "Bắt đầu dùng (có nhóm mẫu)";
+    const demoBtnLabel = state.groups.length > 0 ? "Bắt đầu dùng ngay" : "Bắt đầu trống (tự tạo nhóm)";
 
     root.innerHTML = `
       <div class="m-onboard" role="dialog" aria-label="Hướng dẫn BillChung Mobile">
@@ -689,8 +686,8 @@
 
         <div class="stack-sm">
           ${isLast ? `
-            <button type="button" class="btn btn-primary btn-block" id="ob-demo" style="height:46px;">${demoBtnLabel}</button>
-            <button type="button" class="btn btn-secondary btn-block" id="ob-create" style="height:44px;">Tạo nhóm riêng của tôi</button>
+            <button type="button" class="btn btn-primary btn-block" id="ob-create" style="height:46px;">＋ Tạo nhóm đầu tiên của tôi</button>
+            <button type="button" class="btn btn-secondary btn-block" id="ob-demo" style="height:44px;">${demoBtnLabel}</button>
           ` : `
             <button type="button" class="btn btn-primary btn-block" id="ob-next" style="height:46px;">Tiếp tục →</button>
             <div class="row" style="gap:8px;">
@@ -762,7 +759,7 @@
       <div class="m-header-actions">
         <button type="button" class="m-icon-btn" id="m-help-btn" title="Xem lại hướng dẫn" aria-label="Hướng dẫn">?</button>
         <button type="button" class="m-user-pill" id="m-user-btn" title="Đổi người đang xem">
-          Tôi: ${U.escapeHTML(state.currentUserName || "Bạn")} ▾
+          ${state.currentUserName ? `Tôi: ${U.escapeHTML(state.currentUserName)} ▾` : "Chọn tên ▾"}
         </button>
       </div>
     `;

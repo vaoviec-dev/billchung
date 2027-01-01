@@ -1197,7 +1197,7 @@ window.BillModals = (function () {
         ${!isEdit ? `
           <div class="form-group">
             <label class="form-label">Thành viên ban đầu (cách nhau bởi dấu phẩy) *</label>
-            <input class="input" id="grp-members" placeholder="VD: Trung, Linh, Minh, Hương" value="Trung, Minh, Linh, Hương" />
+            <input class="input" id="grp-members" placeholder="VD: Lan, Minh, Hùng, Trang" value="" />
             <span class="form-hint">Sau khi tạo bạn có thể bổ sung thêm số tài khoản VietQR cho từng người.</span>
           </div>
         ` : ""}

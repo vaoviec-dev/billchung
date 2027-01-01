@@ -4,7 +4,7 @@
    ========================================================================== */
 
 window.BillStore = (function () {
-  const STORAGE_KEY = "billchung_state_v1";
+  const STORAGE_KEY = "billchung_state_v2";
   const MAX_UNDO = 15;
   let undoStack = [];
 
@@ -369,20 +369,20 @@ window.BillStore = (function () {
     } catch (e) {
       console.warn("Could not load state:", e);
     }
-    const demo = createDemoState();
-    save(demo);
-    return demo;
+    const empty = createEmptyDefaults();
+    save(empty);
+    return empty;
   }
 
   function createEmptyDefaults() {
     return {
-      version: 1,
+      version: 2,
       theme: "light",
       activeView: "dashboard",
       activeGroupId: null,
       activeTab: "expenses",
       debtMode: "simplified",
-      currentUserName: "Trung",
+      currentUserName: "",
       groups: [],
     };
   }
