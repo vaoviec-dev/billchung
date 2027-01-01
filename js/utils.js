@@ -40,6 +40,7 @@ window.BillUtils = (function () {
     { bin: "970443", code: "SHB", name: "SHB" },
     { bin: "970405", code: "VBA", name: "Agribank" },
     { bin: "970431", code: "EIB", name: "Eximbank" },
+    { bin: "422589", code: "CIMB", name: "CIMB Bank" },
     { bin: "963388", code: "TIMO", name: "Timo" },
   ];
 
