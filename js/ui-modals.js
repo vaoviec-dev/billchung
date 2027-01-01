@@ -1169,7 +1169,13 @@ window.BillModals = (function () {
       <div class="modal-body">
         <div class="form-group">
           <label class="form-label">Tên nhóm / Chuyến đi *</label>
-          <input class="input" id="grp-name" placeholder="VD: Phú Quốc 4N3Đ, Hội Ăn Trưa..." value="${U.escapeHTML(existingGroup?.name || "")}" />
+          <input class="input" id="grp-name" placeholder="VD: Kara 550, Ruby..." value="${U.escapeHTML(existingGroup?.name || "")}" />
+          ${!isEdit ? `
+            <div class="row-wrap mt-2" style="gap:6px;">
+              <button type="button" class="quick-pill" data-grp-preset="Kara 550" data-grp-emoji="🎤">🎤 Kara 550</button>
+              <button type="button" class="quick-pill" data-grp-preset="Ruby" data-grp-emoji="🎉">🎉 Ruby</button>
+            </div>
+          ` : ""}
         </div>
         <div class="form-group">
           <label class="form-label">Biểu tượng nhóm</label>
@@ -1223,6 +1229,14 @@ window.BillModals = (function () {
     `;
 
     const root = mount(html);
+    root.querySelectorAll("[data-grp-preset]").forEach((btn) => {
+      btn.onclick = () => {
+        const nameEl = document.getElementById("grp-name");
+        if (nameEl) nameEl.value = btn.dataset.grpPreset;
+        emoji = btn.dataset.grpEmoji;
+        root.querySelectorAll("[data-emoji]").forEach((b) => b.classList.toggle("selected", b.dataset.emoji === emoji));
+      };
+    });
     root.querySelectorAll("[data-emoji]").forEach((btn) => {
       btn.onclick = () => {
         emoji = btn.dataset.emoji;
