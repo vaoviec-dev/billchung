@@ -21,8 +21,8 @@
     } catch {}
   </script>
   <link rel="stylesheet" href="css/tokens.css?v=4" />
-  <link rel="stylesheet" href="css/styles.css?v=6" />
-  <link rel="stylesheet" href="css/mobile.css?v=4" />
+  <link rel="stylesheet" href="css/styles.css?v=13" />
+  <link rel="stylesheet" href="css/mobile.css?v=13" />
   <link rel="stylesheet" href="css/print.css?v=5" />
 </head>
 <body>
@@ -55,5 +55,26 @@
   <script src="js/scanner.js?v=7"></script>
   <script src="js/ui-modals.js?v=12"></script>
   <script src="js/mobile.js?v=10"></script>
+  <script>
+    // Prevent iOS Safari pinch-to-zoom & double-tap zoom (like a native app)
+    (function () {
+      ["gesturestart", "gesturechange", "gestureend"].forEach(function (ev) {
+        document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false });
+      });
+      document.addEventListener("touchmove", function (e) {
+        if (e.touches && e.touches.length > 1) e.preventDefault();
+      }, { passive: false });
+      var lastTouchEnd = 0;
+      document.addEventListener("touchend", function (e) {
+        var now = Date.now();
+        if (now - lastTouchEnd <= 280) {
+          var t = e.target;
+          var isInteractive = t && t.closest && t.closest("button, a, input, select, textarea, label");
+          if (!isInteractive) e.preventDefault();
+        }
+        lastTouchEnd = now;
+      }, { passive: false });
+    })();
+  </script>
 </body>
 </html>

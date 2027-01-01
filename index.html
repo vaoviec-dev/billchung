@@ -2,7 +2,7 @@
 <html lang="vi" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="description" content="BillChung — Ứng dụng quản lý chi tiêu và chia bill hội nhóm thông minh: rút gọn công nợ chéo, chia theo món, quỹ chung và tạo mã VietQR." />
   <meta name="theme-color" content="#0f766e" id="meta-theme-color" />
   <title>BillChung — Chia tiền hội nhóm thông minh</title>
@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="css/tokens.css?v=4" />
-  <link rel="stylesheet" href="css/styles.css?v=6" />
+  <link rel="stylesheet" href="css/styles.css?v=13" />
   <link rel="stylesheet" href="css/print.css?v=5" />
 
   <!-- Prevent theme flash before first paint -->
@@ -110,5 +110,26 @@
   <script src="js/scanner.js?v=7"></script>
   <script src="js/ui-modals.js?v=12"></script>
   <script src="js/app.js?v=10"></script>
+  <script>
+    // Prevent iOS Safari pinch-to-zoom & double-tap zoom
+    (function () {
+      ["gesturestart", "gesturechange", "gestureend"].forEach(function (ev) {
+        document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false });
+      });
+      document.addEventListener("touchmove", function (e) {
+        if (e.touches && e.touches.length > 1) e.preventDefault();
+      }, { passive: false });
+      var lastTouchEnd = 0;
+      document.addEventListener("touchend", function (e) {
+        var now = Date.now();
+        if (now - lastTouchEnd <= 280) {
+          var t = e.target;
+          var isInteractive = t && t.closest && t.closest("button, a, input, select, textarea, label");
+          if (!isInteractive) e.preventDefault();
+        }
+        lastTouchEnd = now;
+      }, { passive: false });
+    })();
+  </script>
 </body>
 </html>
