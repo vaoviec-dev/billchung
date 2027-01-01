@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>BillChung Mobile — Chia bill hội nhóm siêu dễ</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    try {
+      const saved = JSON.parse(localStorage.getItem("billchung_state_v1") || "null");
+      if (saved && saved.theme === "dark") document.documentElement.setAttribute("data-theme", "dark");
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="css/tokens.css?v=4" />
+  <link rel="stylesheet" href="css/styles.css?v=4" />
+  <link rel="stylesheet" href="css/mobile.css?v=4" />
+  <link rel="stylesheet" href="css/print.css?v=5" />
+</head>
+<body>
+  <div class="mobile-stage" id="mobile-stage">
+    <!-- Quick switcher pills shown only when previewing on Desktop -->
+    <div class="desktop-side-tools">
+      <button type="button" class="stage-pill" id="stage-fullscreen-btn" title="Phóng to toàn màn hình">⛶ Toàn màn hình</button>
+      <a href="index.html" class="stage-pill">🖥️ Bản Desktop</a>
+      <a href="design-system.html" class="stage-pill">🎨 UI Kit</a>
+    </div>
+
+    <div class="phone-shell" id="phone-shell">
+      <header class="m-header" id="m-header"></header>
+      <main class="m-body" id="m-body"></main>
+      <nav class="m-tabbar" id="m-tabbar" aria-label="Điều hướng chính"></nav>
+      <div id="modal-root"></div>
+      <div id="m-sheet-root"></div>
+      <div id="m-onboard-root"></div>
+      <div class="m-toast-wrap" id="m-toast-wrap"></div>
+    </div>
+  </div>
+
+  <script src="js/utils.js?v=4"></script>
+  <script src="js/calc.js?v=4"></script>
+  <script src="js/store.js?v=4"></script>
+  <script src="js/charts.js?v=4"></script>
+  <script src="js/report.js?v=5"></script>
+  <script src="js/cloud.js?v=5"></script>
+  <script src="js/ui-modals.js?v=5"></script>
+  <script src="js/mobile.js?v=4"></script>
+</body>
+</html>
