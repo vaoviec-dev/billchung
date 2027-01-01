@@ -642,13 +642,22 @@
   }
 
   function deleteExpense(group, exp) {
-    S.snapshot(state);
-    group.expenses = group.expenses.filter((e) => e.id !== exp.id);
-    ui.expandedExpIds.delete(exp.id);
-    S.logActivity(group, "🗑️", `Xóa bill "${exp.title}" (${U.formatVND(exp.totalVND ?? exp.amount)})`);
-    persist();
-    render();
-    toast(`Đã xóa "${exp.title}"`, { onUndo: undoLastAction });
+    if (!exp) return;
+    openConfirmSheet({
+      title: `Xóa bill "${exp.title}"?`,
+      message: `Bạn có chắc chắn muốn xóa bill "${exp.title}" (${U.formatVND(exp.totalVND ?? exp.amount)}) khỏi nhóm "${group.name}" không? (Vẫn có thể bấm Hoàn tác ngay sau khi xóa.)`,
+      confirmLabel: "Xóa bill",
+      danger: true,
+      onConfirm: () => {
+        S.snapshot(state);
+        group.expenses = group.expenses.filter((e) => e.id !== exp.id);
+        ui.expandedExpIds.delete(exp.id);
+        S.logActivity(group, "🗑️", `Xóa bill "${exp.title}" (${U.formatVND(exp.totalVND ?? exp.amount)})`);
+        persist();
+        render();
+        toast(`Đã xóa "${exp.title}"`, { onUndo: undoLastAction });
+      },
+    });
   }
 
   function openEditMemberBank(group, member) {

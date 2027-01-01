@@ -594,12 +594,22 @@ window.BillApp = (function () {
     const idx = group.expenses.findIndex((e) => e.id === expId);
     if (idx < 0) return;
     const removed = group.expenses[idx];
-    S.snapshot(state);
-    group.expenses.splice(idx, 1);
-    S.logActivity(group, "🗑️", `Xóa hóa đơn "${removed.title}" (${U.formatVND(removed.totalVND ?? removed.amount)})`);
-    persist();
-    render();
-    toast(`Đã xóa "${removed.title}"`, { undo: true });
+    openConfirmModal({
+      title: `Xóa hóa đơn "${removed.title}"?`,
+      message: `Bạn có chắc chắn muốn xóa hóa đơn <strong>"${U.escapeHTML(removed.title)}"</strong> (${U.formatVND(removed.totalVND ?? removed.amount)}) khỏi nhóm <strong>"${U.escapeHTML(group.name)}"</strong> không? (Vẫn có thể bấm Hoàn tác ngay sau khi xóa.)`,
+      confirmLabel: "Xóa hóa đơn",
+      danger: true,
+      onConfirm: () => {
+        const curIdx = group.expenses.findIndex((e) => e.id === expId);
+        if (curIdx < 0) return;
+        S.snapshot(state);
+        group.expenses.splice(curIdx, 1);
+        S.logActivity(group, "🗑️", `Xóa hóa đơn "${removed.title}" (${U.formatVND(removed.totalVND ?? removed.amount)})`);
+        persist();
+        render();
+        toast(`Đã xóa "${removed.title}"`, { undo: true });
+      },
+    });
   }
 
   function openMemberEditor(group, existingMember) {
