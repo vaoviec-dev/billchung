@@ -2125,6 +2125,216 @@ window.BillModals = (function () {
   }
 
   /* ------------------------------------------------------------------------
+     8b. GROUP-WIDE DEBT REMINDER MODAL (Remind ALL + Per-Debt VietQR Cards)
+     ------------------------------------------------------------------------ */
+  function openGroupReminderModal(group, debts, opts = {}) {
+    const memberMap = Object.fromEntries((group?.members || []).map((m) => [m.id, m]));
+    const list = Array.isArray(debts) ? debts : [];
+    if (!list.length) {
+      window.BillApp.toast("Nhóm đã chốt sổ sạch sẽ, không có khoản nợ nào để nhắc!");
+      return;
+    }
+
+    let tone = opts.initialTone || "friendly";
+    const round1k = Boolean(opts.round1k);
+    const roundFn = round1k && window.BillCalc?.roundNearest ? (n) => window.BillCalc.roundNearest(n, 1000) : null;
+    const getAmt = (raw) => {
+      const n = Math.max(0, Math.round(Number(raw) || 0));
+      return roundFn ? Math.max(0, Math.round(roundFn(n))) : n;
+    };
+    const anyBank = list.some((d) => {
+      const tm = memberMap[d.to];
+      return Boolean(tm?.bankCode && tm?.accountNo);
+    });
+    let includeQRLink = anyBank;
+    const totalAmt = list.reduce((s, d) => s + getAmt(d.amount), 0);
+
+    const buildMsg = () => U.generateGroupDebtReminder({
+      group,
+      debts: list,
+      tone,
+      includeQRLink,
+      roundFn,
+    });
+
+    const cardsData = list.map((d, idx) => {
+      const fromM = memberMap[d.from] || { name: "?" };
+      const toM = memberMap[d.to] || { name: "?" };
+      const amt = getAmt(d.amount);
+      const bank = toM.bankCode ? U.getBank(toM.bankCode) : null;
+      const hasBank = Boolean(toM.bankCode && toM.accountNo);
+      const memo = `${U.removeDiacritics(fromM.name)} tra ${U.removeDiacritics(toM.name)} ${U.removeDiacritics(group.name)}`.replace(/[^a-zA-Z0-9 ]/g, "").slice(0, 48).trim();
+      const qrUrl = hasBank ? U.buildVietQRUrl({
+        bankCode: toM.bankCode,
+        accountNo: toM.accountNo,
+        accountName: toM.accountName || toM.name,
+        amount: amt,
+        info: memo,
+      }) : "";
+      const fileName = `vietqr-${U.removeDiacritics(fromM.name).toLowerCase().replace(/[^a-z0-9]+/g, "-")}-tra-${U.removeDiacritics(toM.name).toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${amt}.png`;
+      return { idx, d, fromM, toM, amt, bank, hasBank, memo, qrUrl, fileName };
+    });
+
+    const html = `
+      <div class="modal-head">
+        <h2>📢 Nhắc nợ cả nhóm (${list.length})</h2>
+        <button type="button" class="btn-icon" data-modal-close aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="row-between" style="padding:10px 14px;background:var(--bg-surface-muted);border-radius:var(--radius-md);flex-wrap:wrap;gap:8px;">
+          <div>
+            <div class="fw-800 fs-sm">${U.escapeHTML(group.emoji || "")} ${U.escapeHTML(group.name)}</div>
+            <div class="fs-xs text-muted">${list.length} khoản cần chuyển${opts.useSimplified === false ? " (trực tiếp)" : " (đã tối ưu gộp nợ)"}${round1k ? " · làm tròn 1.000đ" : ""}</div>
+          </div>
+          <strong class="money text-neg">${U.formatVND(totalAmt)}</strong>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Chọn giọng điệu nhắc cả nhóm</label>
+          <div class="segmented w-full">
+            <button type="button" data-gtone="friendly" class="${tone === "friendly" ? "active" : ""}" style="flex:1;">😊 Vui vẻ</button>
+            <button type="button" data-gtone="polite" class="${tone === "polite" ? "active" : ""}" style="flex:1;">🙏 Lịch sự</button>
+            <button type="button" data-gtone="short" class="${tone === "short" ? "active" : ""}" style="flex:1;">⚡ Ngắn gọn</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="row-between" style="flex-wrap:wrap;gap:6px;margin-bottom:4px;">
+            <label class="form-label" style="margin:0;">Tin nhắn gửi Zalo nhóm (có thể sửa)</label>
+            ${anyBank ? `
+              <label class="row fs-xs text-muted" style="gap:5px;cursor:pointer;">
+                <input type="checkbox" id="grp-remind-include-qr" ${includeQRLink ? "checked" : ""} />
+                Kèm link QR
+              </label>
+            ` : ""}
+          </div>
+          <textarea class="textarea" id="grp-remind-text" style="min-height:190px;line-height:1.5;font-size:0.84rem;">${U.escapeHTML(buildMsg())}</textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Mã VietQR từng khoản (gửi nhanh vào nhóm Zalo)</label>
+          <div class="stack-sm">
+            ${cardsData.map((c) => `
+              <div class="card" style="padding:10px 12px;background:var(--bg-surface-muted);margin:0;">
+                <div class="row-between" style="gap:10px;align-items:center;flex-wrap:wrap;">
+                  <div class="row" style="gap:10px;min-width:0;flex:1;">
+                    ${c.hasBank && c.qrUrl ? `<img src="${c.qrUrl}" alt="QR ${U.escapeHTML(c.toM.name)}" style="width:54px;height:54px;border-radius:8px;background:#fff;border:1px solid var(--border-subtle);flex-shrink:0;" onerror="this.style.display='none';" />` : `<div style="width:44px;height:44px;border-radius:10px;background:var(--color-warning-50,#fffbeb);display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;">⚠️</div>`}
+                    <div style="min-width:0;">
+                      <div class="fw-700 fs-sm truncate">${U.escapeHTML(c.fromM.name)} → ${U.escapeHTML(c.toM.name)}</div>
+                      <div class="money fw-800 text-neg fs-sm">${U.formatVND(c.amt)}</div>
+                      <div class="fs-xs text-muted truncate">${c.hasBank ? `${U.escapeHTML(c.bank?.name || c.toM.bankCode)} · ${U.escapeHTML(c.toM.accountNo)}` : "Chưa lưu STK VietQR"}</div>
+                    </div>
+                  </div>
+                  <div class="row-wrap" style="gap:5px;">
+                    ${c.hasBank && c.qrUrl ? `
+                      <button type="button" class="btn btn-xs btn-primary" data-gr-share="${c.idx}">📤 Gửi QR</button>
+                      <button type="button" class="btn btn-xs btn-secondary" data-gr-dl="${c.idx}">⬇️</button>
+                    ` : ""}
+                    <button type="button" class="btn btn-xs btn-soft" data-gr-single="${c.idx}">💬 1-1</button>
+                  </div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" data-modal-close>Đóng</button>
+        <button type="button" class="btn btn-primary" id="copy-grp-remind-btn">📋 Copy nhắc cả nhóm</button>
+      </div>
+    `;
+
+    const root = mount(html, { size: "md" });
+    root.querySelectorAll("[data-gtone]").forEach((btn) => {
+      btn.onclick = () => {
+        tone = btn.dataset.gtone;
+        root.querySelectorAll("[data-gtone]").forEach((b) => b.classList.toggle("active", b === btn));
+        const ta = document.getElementById("grp-remind-text");
+        if (ta) ta.value = buildMsg();
+      };
+    });
+    document.getElementById("grp-remind-include-qr")?.addEventListener("change", (e) => {
+      includeQRLink = Boolean(e.target.checked);
+      const ta = document.getElementById("grp-remind-text");
+      if (ta) ta.value = buildMsg();
+    });
+
+    async function fetchBlob(url) {
+      const res = await fetch(url, { mode: "cors" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return await res.blob();
+    }
+
+    root.querySelectorAll("[data-gr-share]").forEach((btn) => {
+      btn.onclick = async () => {
+        const c = cardsData[Number(btn.dataset.grShare)];
+        if (!c || !c.qrUrl) return;
+        const caption = `${c.fromM.name} → ${c.toM.name}: ${U.formatVND(c.amt)} (${c.bank?.name || c.toM.bankCode} ${c.toM.accountNo}) · ND: ${c.memo}`;
+        try {
+          const blob = await fetchBlob(c.qrUrl);
+          const file = new File([blob], c.fileName, { type: blob.type || "image/png" });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: `VietQR ${c.toM.name}`, text: caption });
+            return;
+          }
+          await U.copyText(caption);
+          const dlUrl = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = dlUrl;
+          a.download = c.fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
+          window.BillApp.toast(`Đã tải QR ${c.toM.name} & copy nội dung ✓`);
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          await U.copyText(caption);
+          window.open(c.qrUrl, "_blank", "noopener");
+          window.BillApp.toast("Đã mở ảnh QR ở tab mới — nhấn giữ để lưu gửi Zalo!");
+        }
+      };
+    });
+
+    root.querySelectorAll("[data-gr-dl]").forEach((btn) => {
+      btn.onclick = async () => {
+        const c = cardsData[Number(btn.dataset.grDl)];
+        if (!c || !c.qrUrl) return;
+        try {
+          const blob = await fetchBlob(c.qrUrl);
+          const dlUrl = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = dlUrl;
+          a.download = c.fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
+          window.BillApp.toast(`Đã tải QR ${c.fromM.name} → ${c.toM.name} ✓`);
+        } catch {
+          window.open(c.qrUrl, "_blank", "noopener");
+          window.BillApp.toast("Đã mở ảnh QR ở tab mới — nhấn giữ để lưu ảnh nhé.");
+        }
+      };
+    });
+
+    root.querySelectorAll("[data-gr-single]").forEach((btn) => {
+      btn.onclick = () => {
+        const c = cardsData[Number(btn.dataset.grSingle)];
+        if (!c) return;
+        close();
+        openDebtReminderModal(group, { ...c.d, originalAmount: Math.round(Number(c.d.amount) || 0) }, c.amt, tone);
+      };
+    });
+
+    document.getElementById("copy-grp-remind-btn").onclick = async () => {
+      const txt = document.getElementById("grp-remind-text")?.value || buildMsg();
+      const ok = await U.copyText(txt);
+      window.BillApp.toast(ok ? "Đã copy tin nhắn nhắc cả nhóm! Dán vào Zalo nhóm nhé." : "Không thể sao chép.");
+    };
+  }
+
+  /* ------------------------------------------------------------------------
      9. MEMBER STATIC VIETQR MODAL (Quick Bank Info & Transfer QR)
      ------------------------------------------------------------------------ */
   function openMemberQRModal(member, groupName, onEditMember) {
@@ -2354,5 +2564,6 @@ window.BillModals = (function () {
     openShareModal,
     openReceiptModal,
     openDebtReminderModal,
+    openGroupReminderModal,
   };
 })();

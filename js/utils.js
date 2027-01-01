@@ -473,6 +473,73 @@ window.BillUtils = (function () {
     return lines.join("\n");
   }
 
+  function generateGroupDebtReminder({ group, debts, tone = "friendly", includeQRLink = true, roundFn = null }) {
+    const safeGroup = String(group?.name || "nhóm").trim() || "nhóm";
+    const memberMap = Object.fromEntries((group?.members || []).map((m) => [m.id, m]));
+    const list = Array.isArray(debts) ? debts : [];
+    const getAmt = (raw) => {
+      const n = Math.max(0, Math.round(Number(raw) || 0));
+      return typeof roundFn === "function" ? Math.max(0, Math.round(roundFn(n))) : n;
+    };
+    const totalAmt = list.reduce((s, d) => s + getAmt(d.amount), 0);
+
+    if (!list.length) {
+      return `🎉 Nhóm "${safeGroup}" đã chốt sổ xong xuôi, không còn khoản nợ nào!`;
+    }
+
+    const lines = [];
+    if (tone === "short") {
+      lines.push(`📢 NHẮC BILL NHÓM "${safeGroup.toUpperCase()}" (${list.length} khoản · ${formatVND(totalAmt)})`);
+    } else if (tone === "polite") {
+      lines.push(`Chào cả nhà,`);
+      lines.push(`Mình xin gửi tổng hợp các khoản cần thanh toán của nhóm "${safeGroup}" (${list.length} khoản · Tổng ${formatVND(totalAmt)}):`);
+    } else {
+      lines.push(`Ê cả nhà ơi 😊`);
+      lines.push(`Mình tổng hợp bill nhóm "${safeGroup}" nha (${list.length} khoản · Tổng ${formatVND(totalAmt)}), mọi người check rồi chuyển giúp nhau nhé:`);
+    }
+
+    lines.push(``);
+    list.forEach((d, idx) => {
+      const fromName = memberMap[d.from]?.name || "?";
+      const toMember = memberMap[d.to];
+      const toName = toMember?.name || "?";
+      const amtNum = getAmt(d.amount);
+      const bank = toMember?.bankCode ? getBank(toMember.bankCode) : null;
+      const hasBank = Boolean(toMember?.bankCode && toMember?.accountNo);
+      const memo = `${removeDiacritics(fromName)} tra ${removeDiacritics(toName)} ${removeDiacritics(safeGroup)}`.replace(/[^a-zA-Z0-9 ]/g, "").slice(0, 48).trim();
+
+      if (tone === "short") {
+        let head = `${idx + 1}. ${fromName} → ${toName}: ${formatVND(amtNum)}`;
+        if (hasBank) head += ` | ${bank?.code || toMember.bankCode} ${toMember.accountNo}${toMember.accountName ? ` (${toMember.accountName})` : ""}`;
+        lines.push(head);
+        if (hasBank && includeQRLink) {
+          const qrUrl = buildVietQRUrl({ bankCode: toMember.bankCode, accountNo: toMember.accountNo, accountName: toMember.accountName || toName, amount: amtNum, info: memo });
+          lines.push(`   QR: ${qrUrl}`);
+        }
+      } else {
+        lines.push(`${idx + 1}. ${fromName} → ${toName}: ${formatVND(amtNum)}`);
+        if (hasBank) {
+          lines.push(`   🏦 ${bank?.name || toMember.bankCode}: ${toMember.accountNo}${toMember.accountName ? ` (${toMember.accountName})` : ""}`);
+          lines.push(`   📝 ND: ${memo}`);
+          if (includeQRLink) {
+            const qrUrl = buildVietQRUrl({ bankCode: toMember.bankCode, accountNo: toMember.accountNo, accountName: toMember.accountName || toName, amount: amtNum, info: memo });
+            lines.push(`   📲 QR: ${qrUrl}`);
+          }
+        } else {
+          lines.push(`   ⚠️ (${toName} chưa lưu STK ngân hàng)`);
+        }
+      }
+    });
+
+    lines.push(``);
+    if (tone === "polite") {
+      lines.push(`Khi thuận tiện mọi người chuyển khoản và báo lại giúp mình nhé. Cảm ơn cả nhà!`);
+    } else if (tone === "friendly") {
+      lines.push(`Xong rồi mọi người nhắn lên nhóm để mình tick đã thanh toán nha. Cảm ơn cả nhà nhiều! ✨`);
+    }
+    return lines.join("\n").trim();
+  }
+
   /* ------------------------------------------------------------------------
      VietQR / EMVCo (NAPAS 247) TLV Decoder & QR Image Scanner
      ------------------------------------------------------------------------ */
@@ -622,5 +689,6 @@ window.BillUtils = (function () {
     compressImageFile,
     generateZaloSummary,
     generateDebtReminder,
+    generateGroupDebtReminder,
   };
 })();

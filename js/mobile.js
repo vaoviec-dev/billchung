@@ -1945,8 +1945,9 @@
       ` : `
         <div class="m-sec-head">
           <h2 class="m-sec-title">Cần chuyển khoản (${isDebtFiltered ? `${filteredDebts.length}/${activeDebts.length}` : activeDebts.length})</h2>
-          <button type="button" class="m-sec-link" id="m-debt-share">📤 Gửi cả nhóm</button>
+          <button type="button" class="m-sec-link" id="m-debt-share">📤 Tổng kết nhóm</button>
         </div>
+        <button type="button" class="btn btn-primary btn-block btn-sm mb-2" id="m-debt-remind-all">📢 Nhắc nợ tất cả (${activeDebts.length} khoản · kèm VietQR)</button>
         <div class="m-filter-row" id="m-debt-filter-pills">
           ${debtFilterPills.map((p) => `
             <button type="button" class="m-pill ${ui.debtFilter === p.id ? "active" : ""}" data-debt-filter="${p.id}">${p.label}</button>
@@ -2127,6 +2128,14 @@
 
     body.querySelector("#m-debt-share")?.addEventListener("click", () => {
       M.openShareModal(group, summary, useSimplified);
+    });
+
+    body.querySelector("#m-debt-remind-all")?.addEventListener("click", () => {
+      M.openGroupReminderModal(group, activeDebts, {
+        initialTone: "friendly",
+        round1k: ui.round1k,
+        useSimplified,
+      });
     });
 
     body.querySelectorAll("[data-remind-idx]").forEach((btn) => {

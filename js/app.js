@@ -1929,6 +1929,7 @@ window.BillApp = (function () {
         <div class="fs-sm" style="flex:1;min-width:220px;">${bannerText}</div>
         <div class="row-wrap no-print" style="gap:10px;">
           ${debts.length ? `
+            <button type="button" class="btn btn-sm btn-primary" id="remind-all-btn">📢 Nhắc tất cả (${debts.length})</button>
             <label class="round-toggle-pill" title="Làm tròn số tiền chuyển về bội số 1.000đ cho gọn">
               <input type="checkbox" id="debt-round-1k" ${ui.roundDebts1k ? "checked" : ""} />
               Làm tròn 1.000đ khi chuyển
@@ -2226,6 +2227,14 @@ window.BillApp = (function () {
         drawDebtsList();
       };
     });
+    document.getElementById("remind-all-btn")?.addEventListener("click", () => {
+      M.openGroupReminderModal(group, debts, {
+        initialTone: "friendly",
+        round1k: ui.roundDebts1k,
+        useSimplified,
+      });
+    });
+
     document.getElementById("debt-member-filter")?.addEventListener("change", (e) => {
       ui.debtMember = e.target.value;
       drawDebtsList();
