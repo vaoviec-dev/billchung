@@ -1,0 +1,3084 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BillChung — Design System &amp; Figma UI Kit</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <style>
+    /* ==========================================================================
+       Design System Showcase — Layout & Presentation Styles
+       Self-contained additions layered on top of tokens.css & styles.css
+       ========================================================================== */
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 84px;
+    }
+
+    body.ds-body {
+      background:
+        radial-gradient(circle at 12% 0%, rgba(20, 184, 166, 0.08), transparent 36%),
+        radial-gradient(circle at 88% 4%, rgba(14, 116, 144, 0.07), transparent 34%),
+        var(--bg-app);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+
+    [data-theme="dark"] body.ds-body {
+      background:
+        radial-gradient(circle at 12% 0%, rgba(20, 184, 166, 0.11), transparent 36%),
+        radial-gradient(circle at 88% 4%, rgba(59, 130, 246, 0.08), transparent 34%),
+        var(--bg-app);
+    }
+
+    /* ---------- Sticky Top Bar ---------- */
+    .ds-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      height: 64px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 24px;
+    }
+
+    .ds-brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      flex-shrink: 0;
+    }
+
+    .ds-brand-logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+    }
+
+    .ds-brand-text strong {
+      display: block;
+      font-size: 0.96rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+
+    .ds-brand-text span {
+      display: block;
+      font-size: 0.7rem;
+      color: var(--text-tertiary);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .ds-nav-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: var(--radius-full);
+      background: var(--bg-surface-muted);
+      border: 1px solid var(--border-subtle);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .ds-nav-links::-webkit-scrollbar {
+      display: none;
+    }
+
+    .ds-nav-links a {
+      padding: 6px 13px;
+      border-radius: var(--radius-full);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      transition: background var(--duration-fast), color var(--duration-fast);
+    }
+
+    .ds-nav-links a:hover {
+      background: var(--bg-surface);
+      color: var(--color-primary-700);
+      box-shadow: var(--shadow-xs);
+    }
+
+    [data-theme="dark"] .ds-nav-links a:hover {
+      color: var(--color-primary-300);
+    }
+
+    .ds-topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* ---------- Main Page Wrapper ---------- */
+    .ds-wrap {
+      width: 100%;
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 28px 24px 96px;
+    }
+
+    /* ---------- Hero Header ---------- */
+    .ds-hero {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 32px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 36px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
+      gap: 28px;
+      align-items: stretch;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .ds-hero::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--color-primary-700), var(--color-primary-400), var(--color-info-500));
+    }
+
+    .ds-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 11px;
+      border-radius: var(--radius-full);
+      background: var(--color-primary-50);
+      color: var(--color-primary-700);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    [data-theme="dark"] .ds-eyebrow {
+      color: var(--color-primary-300);
+    }
+
+    .ds-hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(1.75rem, 3vw, 2.35rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+    }
+
+    .ds-hero p {
+      margin: 0 0 20px;
+      color: var(--text-secondary);
+      font-size: 0.96rem;
+      max-width: 620px;
+      line-height: 1.6;
+    }
+
+    .ds-hero-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .ds-stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface-muted);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .ds-stat-pill strong {
+      color: var(--text-primary);
+      font-weight: 800;
+    }
+
+    /* Figma Structure Note Box */
+    .ds-figma-note {
+      background: var(--bg-surface-muted);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      justify-content: space-between;
+    }
+
+    .ds-figma-note-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ds-figma-note-head strong {
+      font-size: 0.88rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ds-figma-tree {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .ds-tree-item {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ds-tree-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .ds-spec-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border-default);
+      font-size: 0.74rem;
+      color: var(--text-tertiary);
+    }
+
+    .ds-spec-row b {
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+
+    /* ---------- Sections ---------- */
+    .ds-section {
+      margin-bottom: 52px;
+    }
+
+    .ds-section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      flex-wrap: wrap;
+    }
+
+    .ds-section-num {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--color-primary-700);
+      background: var(--color-primary-50);
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-bottom: 6px;
+    }
+
+    [data-theme="dark"] .ds-section-num {
+      color: var(--color-primary-300);
+    }
+
+    .ds-section-head h2 {
+      margin: 0;
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+    }
+
+    .ds-section-head p {
+      margin: 4px 0 0;
+      font-size: 0.88rem;
+      color: var(--text-tertiary);
+    }
+
+    .ds-subgroup-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 24px 0 12px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+    }
+
+    .ds-subgroup-title:first-of-type {
+      margin-top: 0;
+    }
+
+    .ds-subgroup-title span.ds-code {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: none;
+      letter-spacing: 0;
+      color: var(--text-muted);
+    }
+
+    /* ---------- Color Swatches ---------- */
+    .ds-swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
+      gap: 12px;
+    }
+
+    .ds-swatch-grid.semantic {
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    }
+
+    .ds-swatch-grid.surfaces {
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+    }
+
+    .ds-swatch {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      cursor: pointer;
+      text-align: left;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      transition: transform var(--duration-fast), box-shadow var(--duration-fast), border-color var(--duration-fast);
+    }
+
+    .ds-swatch:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+      border-color: var(--color-primary-300);
+    }
+
+    .ds-swatch:active {
+      transform: scale(0.98);
+    }
+
+    .ds-swatch-color {
+      height: 68px;
+      width: 100%;
+      position: relative;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .ds-swatch-color.checker {
+      background-image:
+        linear-gradient(45deg, rgba(148, 163, 184, 0.22) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(148, 163, 184, 0.22) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(148, 163, 184, 0.22) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(148, 163, 184, 0.22) 75%);
+      background-size: 14px 14px;
+      background-position: 0 0, 0 7px, 7px -7px, -7px 0;
+    }
+
+    .ds-swatch-fill {
+      position: absolute;
+      inset: 0;
+    }
+
+    .ds-swatch-copy-hint {
+      position: absolute;
+      right: 6px;
+      bottom: 6px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(15, 23, 42, 0.68);
+      color: #fff;
+      font-size: 0.65rem;
+      font-weight: 700;
+      opacity: 0;
+      transition: opacity var(--duration-fast);
+    }
+
+    .ds-swatch:hover .ds-swatch-copy-hint {
+      opacity: 1;
+    }
+
+    .ds-swatch-info {
+      padding: 9px 10px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .ds-swatch-name {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.25;
+    }
+
+    .ds-swatch-var {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      color: var(--text-tertiary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ds-swatch-hex {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--color-primary-700);
+      margin-top: 2px;
+    }
+
+    [data-theme="dark"] .ds-swatch-hex {
+      color: var(--color-primary-300);
+    }
+
+    .ds-semantic-group {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .ds-semantic-strips {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .ds-sem-col-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      margin: 0 0 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ds-sem-stack {
+      display: flex;
+      flex-direction: column;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .ds-sem-step {
+      padding: 10px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      border: none;
+      text-align: left;
+      transition: filter var(--duration-fast);
+      font-size: 0.72rem;
+    }
+
+    .ds-sem-step:hover {
+      filter: brightness(0.96);
+    }
+
+    .ds-sem-step .lbl {
+      font-weight: 700;
+    }
+
+    .ds-sem-step .hex {
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      opacity: 0.9;
+    }
+
+    /* ---------- Typography Scale ---------- */
+    .ds-type-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .ds-type-table {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .ds-type-row {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 18px;
+      align-items: center;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .ds-type-row:last-child {
+      border-bottom: none;
+    }
+
+    .ds-type-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .ds-type-meta strong {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--color-primary-700);
+    }
+
+    [data-theme="dark"] .ds-type-meta strong {
+      color: var(--color-primary-300);
+    }
+
+    .ds-type-meta span {
+      font-size: 0.72rem;
+      color: var(--text-tertiary);
+    }
+
+    .ds-type-sample {
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ds-money-compare {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .ds-money-box {
+      background: var(--bg-surface-muted);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+    }
+
+    .ds-money-box-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    .ds-money-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 0;
+      border-bottom: 1px dashed var(--border-subtle);
+      font-size: 1.08rem;
+      font-weight: 800;
+    }
+
+    .ds-money-line:last-child {
+      border-bottom: none;
+    }
+
+    .ds-money-line span:first-child {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .ds-weights-row {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .ds-weight-chip {
+      background: var(--bg-surface-muted);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .ds-weight-chip .aa {
+      font-size: 1.35rem;
+      line-height: 1.1;
+      display: block;
+    }
+
+    .ds-weight-chip span {
+      font-size: 0.68rem;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+    }
+
+    /* ---------- Spacing, Radius & Elevation ---------- */
+    .ds-foundations-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .ds-space-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ds-space-item {
+      display: grid;
+      grid-template-columns: 112px 46px 1fr 120px;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.78rem;
+    }
+
+    .ds-space-item code {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--color-primary-700);
+    }
+
+    [data-theme="dark"] .ds-space-item code {
+      color: var(--color-primary-300);
+    }
+
+    .ds-space-val {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      font-weight: 600;
+      text-align: right;
+    }
+
+    .ds-space-bar-track {
+      height: 18px;
+      border-radius: 5px;
+      background: var(--bg-surface-muted);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      padding: 2px;
+    }
+
+    .ds-space-bar {
+      height: 100%;
+      border-radius: 3px;
+      background: linear-gradient(90deg, var(--color-primary-600), var(--color-primary-400));
+    }
+
+    .ds-space-use {
+      font-size: 0.72rem;
+      color: var(--text-tertiary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ds-radius-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .ds-radius-card {
+      background: var(--bg-surface-muted);
+      border: 1.5px solid var(--color-primary-400);
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 92px;
+      text-align: center;
+    }
+
+    .ds-radius-card code {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .ds-radius-card span {
+      font-size: 0.7rem;
+      color: var(--text-tertiary);
+    }
+
+    .ds-shadow-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 20px;
+      padding: 26px;
+      border-radius: var(--radius-lg);
+      background-color: var(--bg-surface-muted);
+      background-image: radial-gradient(var(--border-default) 1px, transparent 1px);
+      background-size: 16px 16px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .ds-shadow-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 20px 14px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      justify-content: center;
+      min-height: 112px;
+    }
+
+    .ds-shadow-box code {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .ds-shadow-box span {
+      font-size: 0.7rem;
+      color: var(--text-tertiary);
+    }
+
+    /* ---------- Component Sticker Sheet ---------- */
+    .ds-canvas-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .ds-canvas-full {
+      grid-column: 1 / -1;
+    }
+
+    .ds-sticker {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .ds-sticker-head {
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-surface-muted);
+    }
+
+    .ds-sticker-head strong {
+      font-size: 0.86rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ds-sticker-head code {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-tertiary);
+      background: var(--bg-surface);
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .ds-sticker-body {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .ds-sticker-body.dotted {
+      background-image: radial-gradient(var(--border-subtle) 1px, transparent 1px);
+      background-size: 14px 14px;
+    }
+
+    .ds-input-money-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .ds-input-money-wrap .input-lg-money {
+      padding-right: 48px;
+    }
+
+    .ds-currency-suffix {
+      position: absolute;
+      right: 14px;
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--text-tertiary);
+      pointer-events: none;
+    }
+
+    .ds-search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .ds-search-wrap svg {
+      position: absolute;
+      left: 12px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .ds-search-wrap .input {
+      padding-left: 36px;
+    }
+
+    /* Inline VietQR SVG box */
+    .ds-qr-svg {
+      width: 176px;
+      height: 176px;
+      display: block;
+      margin: 10px auto;
+      padding: 8px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .ds-qr-svg.compact {
+      width: 132px;
+      height: 132px;
+      padding: 6px;
+      margin: 8px auto;
+    }
+
+    /* ---------- Mobile Artboards (390×844) ---------- */
+    .ds-mobile-scroller {
+      display: flex;
+      gap: 24px;
+      overflow-x: auto;
+      padding: 12px 6px 28px;
+      scrollbar-width: thin;
+      -webkit-overflow-scrolling: touch;
+      align-items: flex-start;
+    }
+
+    .ds-artboard-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 0 0 auto;
+    }
+
+    .ds-artboard-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 4px;
+      font-size: 0.78rem;
+    }
+
+    .ds-artboard-label strong {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--color-primary-700);
+      font-weight: 700;
+    }
+
+    [data-theme="dark"] .ds-artboard-label strong {
+      color: var(--color-primary-300);
+    }
+
+    .ds-artboard-label span {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
+    /* Exact iPhone 390×844 Artboard Frame */
+    .ds-phone-frame {
+      width: 390px;
+      height: 844px;
+      border-radius: 44px;
+      background: var(--bg-app);
+      border: 8px solid #0f172a;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    [data-theme="dark"] .ds-phone-frame {
+      border-color: #1e293b;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    .ds-status-bar {
+      height: 44px;
+      padding: 12px 24px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      flex-shrink: 0;
+      background: var(--bg-surface);
+      position: relative;
+    }
+
+    .ds-status-bar.teal {
+      background: #0f766e;
+      color: #ffffff;
+    }
+
+    .ds-dynamic-island {
+      position: absolute;
+      left: 50%;
+      top: 10px;
+      transform: translateX(-50%);
+      width: 108px;
+      height: 26px;
+      border-radius: 999px;
+      background: #090d16;
+    }
+
+    .ds-status-icons {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.7rem;
+    }
+
+    .ds-phone-header {
+      padding: 10px 18px 12px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .ds-phone-header.teal {
+      background: #0f766e;
+      border-bottom-color: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+    }
+
+    .ds-phone-body {
+      flex: 1;
+      padding: 14px 16px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      scrollbar-width: none;
+    }
+
+    .ds-phone-body::-webkit-scrollbar {
+      display: none;
+    }
+
+    .ds-phone-bottom-nav {
+      height: 68px;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 6px 8px 14px;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .ds-phone-bn-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 0.64rem;
+      font-weight: 600;
+      color: var(--text-tertiary);
+      min-width: 52px;
+    }
+
+    .ds-phone-bn-item.active {
+      color: var(--color-primary-700);
+    }
+
+    [data-theme="dark"] .ds-phone-bn-item.active {
+      color: var(--color-primary-300);
+    }
+
+    .ds-phone-bn-item .ic {
+      font-size: 1.15rem;
+      line-height: 1.1;
+    }
+
+    .ds-phone-bn-add {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--color-primary-700), var(--color-primary-500));
+      color: #fff;
+      font-size: 1.45rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-primary);
+      margin-top: -18px;
+    }
+
+    .ds-home-indicator {
+      position: absolute;
+      bottom: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 120px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--text-muted);
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    /* Compact overrides inside phone artboards */
+    .ds-phone-frame .hero-banner {
+      padding: 18px;
+      border-radius: 18px;
+      margin-bottom: 0;
+    }
+
+    .ds-phone-frame .hero-amount {
+      font-size: 1.78rem;
+    }
+
+    .ds-phone-frame .hero-metrics {
+      margin-top: 14px;
+      padding-top: 12px;
+      gap: 8px;
+    }
+
+    .ds-phone-frame .hero-metric strong {
+      font-size: 0.88rem;
+    }
+
+    .ds-phone-frame .group-card {
+      padding: 14px;
+      gap: 10px;
+      border-radius: 16px;
+    }
+
+    .ds-phone-frame .group-emoji {
+      width: 38px;
+      height: 38px;
+      font-size: 1.15rem;
+      border-radius: 11px;
+    }
+
+    .ds-phone-frame .expense-item {
+      padding: 11px 12px;
+      gap: 10px;
+      border-radius: 13px;
+    }
+
+    .ds-phone-frame .expense-cat-icon {
+      width: 36px;
+      height: 36px;
+      font-size: 1rem;
+      border-radius: 10px;
+    }
+
+    .ds-phone-frame .expense-title {
+      font-size: 0.84rem;
+    }
+
+    .ds-phone-frame .expense-meta {
+      font-size: 0.69rem;
+    }
+
+    .ds-phone-frame .expense-amount {
+      font-size: 0.88rem;
+    }
+
+    .ds-phone-frame .expense-impact {
+      font-size: 0.68rem;
+    }
+
+    .ds-phone-frame .debt-card {
+      padding: 12px;
+      gap: 10px;
+    }
+
+    .ds-phone-frame .debt-flow {
+      min-width: 0;
+      gap: 7px;
+      font-size: 0.82rem;
+    }
+
+    .ds-phone-frame .debt-amount {
+      font-size: 0.98rem;
+    }
+
+    .ds-phone-frame .segmented {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      width: 100%;
+    }
+
+    .ds-phone-frame .segmented button {
+      padding: 6px 2px;
+      font-size: 0.68rem;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .ds-phone-footer-sheet {
+      padding: 12px 16px 20px;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .ds-chip-xs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      border: 1px solid var(--border-default);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+    }
+
+    .ds-chip-xs.selected {
+      background: var(--color-primary-50);
+      border-color: var(--color-primary-500);
+      color: var(--color-primary-700);
+    }
+
+    [data-theme="dark"] .ds-chip-xs.selected {
+      color: var(--color-primary-300);
+    }
+
+    /* ---------- Desktop Artboard (1200px wide scaled cleanly) ---------- */
+    .ds-desktop-outer {
+      width: 100%;
+      overflow-x: auto;
+      padding: 6px 2px 16px;
+    }
+
+    .ds-desktop-frame {
+      width: 1200px;
+      margin: 0 auto;
+      border-radius: 16px;
+      border: 1px solid var(--border-default);
+      background: var(--bg-app);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+
+    .ds-browser-chrome {
+      height: 40px;
+      background: var(--bg-surface-muted);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 12px;
+    }
+
+    .ds-traffic-dots {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .ds-traffic-dots i {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .ds-url-bar {
+      flex: 1;
+      max-width: 420px;
+      height: 24px;
+      border-radius: 7px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-tertiary);
+    }
+
+    .ds-desk-shell {
+      display: grid;
+      grid-template-columns: 236px 1fr;
+      min-height: 710px;
+    }
+
+    .ds-desk-sidebar {
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 12px;
+      gap: 14px;
+    }
+
+    .ds-desk-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 2px 6px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .ds-desk-main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background: var(--bg-app);
+    }
+
+    .ds-desk-topbar {
+      height: 60px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .ds-desk-content {
+      padding: 20px 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .ds-desk-top-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(200px, 0.75fr) minmax(200px, 0.75fr);
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .ds-desk-top-row .hero-banner {
+      margin-bottom: 0;
+      padding: 20px 22px;
+    }
+
+    .ds-desk-top-row .hero-amount {
+      font-size: 1.85rem;
+    }
+
+    .ds-desk-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    /* ---------- Footer ---------- */
+    .ds-footer {
+      border-top: 1px solid var(--border-subtle);
+      padding: 24px 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.78rem;
+      color: var(--text-tertiary);
+    }
+
+    /* ---------- Responsive Adjustments ---------- */
+    @media (max-width: 1120px) {
+      .ds-hero {
+        grid-template-columns: 1fr;
+      }
+
+      .ds-semantic-strips {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .ds-type-grid,
+      .ds-foundations-grid,
+      .ds-canvas-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .ds-shadow-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 820px) {
+      .ds-topbar {
+        padding: 0 14px;
+      }
+
+      .ds-nav-links {
+        display: none;
+      }
+
+      .ds-wrap {
+        padding: 18px 14px 72px;
+      }
+
+      .ds-hero {
+        padding: 20px;
+      }
+
+      .ds-semantic-strips {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .ds-type-row {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+
+      .ds-space-item {
+        grid-template-columns: 98px 42px 1fr;
+      }
+
+      .ds-space-use {
+        display: none;
+      }
+
+      .ds-shadow-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 520px) {
+      .ds-brand-text span {
+        display: none;
+      }
+
+      .ds-semantic-strips,
+      .ds-figma-tree,
+      .ds-radius-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .ds-weights-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+<body class="ds-body">
+  <!-- SVG Sprite for subtle UI icons (100% offline, crisp vector) -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="9" y="9" width="13" height="13" rx="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </symbol>
+    <symbol id="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+    </symbol>
+    <symbol id="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
+    </symbol>
+    <symbol id="ic-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </symbol>
+    <symbol id="ic-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 12h14M13 5l7 7-7 7" />
+    </symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 6 9 17l-5-5" />
+    </symbol>
+    <symbol id="ic-figma" viewBox="0 0 24 24" fill="none">
+      <path d="M8.5 2h3.5v7H8.5a3.5 3.5 0 1 1 0-7Z" fill="#F24E1E" />
+      <path d="M12 2h3.5a3.5 3.5 0 1 1 0 7H12V2Z" fill="#FF7262" />
+      <path d="M12 12.5a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0Z" fill="#1ABCFE" />
+      <path d="M5 19.5A3.5 3.5 0 0 1 8.5 16H12v3.5a3.5 3.5 0 1 1-7 0Z" fill="#0ACF83" />
+      <path d="M5 12.5A3.5 3.5 0 0 1 8.5 9H12v7H8.5A3.5 3.5 0 0 1 5 12.5Z" fill="#A259FF" />
+    </symbol>
+    <!-- Reusable clean offline VietQR vector matrix (authentic placeholder) -->
+    <symbol id="svg-vietqr" viewBox="0 0 210 210">
+      <rect width="210" height="210" fill="#ffffff" />
+      <!-- Top-left finder -->
+      <rect x="10" y="10" width="49" height="49" rx="6" fill="#0f172a" />
+      <rect x="17" y="17" width="35" height="35" rx="3" fill="#ffffff" />
+      <rect x="24" y="24" width="21" height="21" rx="2" fill="#0f766e" />
+      <!-- Top-right finder -->
+      <rect x="151" y="10" width="49" height="49" rx="6" fill="#0f172a" />
+      <rect x="158" y="17" width="35" height="35" rx="3" fill="#ffffff" />
+      <rect x="165" y="24" width="21" height="21" rx="2" fill="#0f766e" />
+      <!-- Bottom-left finder -->
+      <rect x="10" y="151" width="49" height="49" rx="6" fill="#0f172a" />
+      <rect x="17" y="158" width="35" height="35" rx="3" fill="#ffffff" />
+      <rect x="24" y="165" width="21" height="21" rx="2" fill="#0f766e" />
+      <!-- Timing & alignment modules -->
+      <g fill="#0f172a">
+        <rect x="66" y="10" width="7" height="7" /><rect x="80" y="10" width="7" height="7" /><rect x="101" y="10" width="7" height="7" /><rect x="122" y="10" width="7" height="7" /><rect x="136" y="10" width="7" height="7" />
+        <rect x="73" y="17" width="7" height="7" /><rect x="87" y="17" width="14" height="7" /><rect x="115" y="17" width="7" height="7" /><rect x="129" y="17" width="14" height="7" />
+        <rect x="66" y="24" width="14" height="7" /><rect x="94" y="24" width="14" height="7" /><rect x="122" y="24" width="7" height="7" /><rect x="136" y="24" width="7" height="7" />
+        <rect x="73" y="31" width="7" height="7" /><rect x="87" y="31" width="7" height="7" /><rect x="108" y="31" width="14" height="7" /><rect x="129" y="31" width="7" height="7" />
+        <rect x="66" y="38" width="7" height="7" /><rect x="80" y="38" width="14" height="7" /><rect x="101" y="38" width="7" height="7" /><rect x="122" y="38" width="14" height="7" />
+        <rect x="66" y="45" width="7" height="7" /><rect x="94" y="45" width="7" height="7" /><rect x="115" y="45" width="7" height="7" /><rect x="136" y="45" width="7" height="7" />
+        <rect x="66" y="52" width="14" height="7" /><rect x="87" y="52" width="7" height="7" /><rect x="101" y="52" width="14" height="7" /><rect x="129" y="52" width="14" height="7" />
+
+        <rect x="10" y="66" width="7" height="7" /><rect x="24" y="66" width="14" height="7" /><rect x="45" y="66" width="14" height="7" /><rect x="66" y="66" width="7" height="7" /><rect x="80" y="66" width="14" height="7" /><rect x="115" y="66" width="7" height="7" /><rect x="129" y="66" width="14" height="7" /><rect x="151" y="66" width="7" height="7" /><rect x="165" y="66" width="14" height="7" /><rect x="186" y="66" width="14" height="7" />
+        <rect x="17" y="73" width="14" height="7" /><rect x="38" y="73" width="7" height="7" /><rect x="52" y="73" width="7" height="7" /><rect x="73" y="73" width="14" height="7" /><rect x="122" y="73" width="7" height="7" /><rect x="143" y="73" width="14" height="7" /><rect x="172" y="73" width="7" height="7" /><rect x="193" y="73" width="7" height="7" />
+        <rect x="10" y="80" width="7" height="14" /><rect x="24" y="80" width="7" height="7" /><rect x="38" y="80" width="14" height="7" /><rect x="59" y="80" width="7" height="7" /><rect x="136" y="80" width="7" height="7" /><rect x="151" y="80" width="14" height="7" /><rect x="179" y="80" width="7" height="7" /><rect x="193" y="80" width="7" height="14" />
+        <rect x="24" y="87" width="14" height="7" /><rect x="45" y="87" width="14" height="7" /><rect x="143" y="87" width="7" height="14" /><rect x="158" y="87" width="7" height="7" /><rect x="172" y="87" width="14" height="7" />
+        <rect x="10" y="101" width="14" height="7" /><rect x="31" y="101" width="7" height="7" /><rect x="52" y="101" width="14" height="7" /><rect x="151" y="101" width="14" height="7" /><rect x="172" y="101" width="7" height="7" /><rect x="186" y="101" width="14" height="7" />
+        <rect x="17" y="108" width="7" height="14" /><rect x="31" y="108" width="14" height="7" /><rect x="52" y="108" width="7" height="7" /><rect x="143" y="108" width="14" height="7" /><rect x="165" y="108" width="14" height="7" /><rect x="193" y="108" width="7" height="7" />
+        <rect x="10" y="122" width="7" height="7" /><rect x="31" y="122" width="7" height="7" /><rect x="45" y="122" width="14" height="7" /><rect x="66" y="122" width="7" height="7" /><rect x="151" y="122" width="7" height="7" /><rect x="165" y="122" width="7" height="7" /><rect x="179" y="122" width="14" height="7" />
+        <rect x="10" y="129" width="14" height="7" /><rect x="31" y="129" width="14" height="7" /><rect x="52" y="129" width="14" height="7" /><rect x="73" y="129" width="7" height="7" /><rect x="129" y="129" width="7" height="7" /><rect x="143" y="129" width="14" height="7" /><rect x="172" y="129" width="14" height="7" /><rect x="193" y="129" width="7" height="7" />
+        <rect x="17" y="136" width="7" height="7" /><rect x="38" y="136" width="14" height="7" /><rect x="66" y="136" width="14" height="7" /><rect x="87" y="136" width="14" height="7" /><rect x="115" y="136" width="14" height="7" /><rect x="136" y="136" width="7" height="7" /><rect x="158" y="136" width="7" height="7" /><rect x="179" y="136" width="14" height="7" />
+
+        <rect x="66" y="151" width="7" height="14" /><rect x="80" y="151" width="14" height="7" /><rect x="101" y="151" width="7" height="7" /><rect x="122" y="151" width="14" height="7" /><rect x="143" y="151" width="7" height="7" />
+        <rect x="73" y="158" width="14" height="7" /><rect x="94" y="158" width="14" height="7" /><rect x="115" y="158" width="7" height="7" /><rect x="136" y="158" width="7" height="14" />
+        <rect x="66" y="165" width="7" height="7" /><rect x="87" y="165" width="7" height="14" /><rect x="108" y="165" width="14" height="7" /><rect x="129" y="165" width="7" height="7" />
+        <rect x="73" y="172" width="7" height="7" /><rect x="101" y="172" width="7" height="14" /><rect x="122" y="172" width="14" height="7" />
+        <rect x="66" y="179" width="14" height="7" /><rect x="94" y="179" width="7" height="7" /><rect x="115" y="179" width="7" height="7" /><rect x="136" y="179" width="14" height="7" />
+        <rect x="73" y="186" width="7" height="14" /><rect x="87" y="186" width="14" height="7" /><rect x="108" y="186" width="7" height="14" /><rect x="129" y="186" width="14" height="7" /><rect x="151" y="186" width="7" height="14" /><rect x="165" y="186" width="14" height="7" /><rect x="186" y="186" width="14" height="7" />
+        <rect x="66" y="193" width="7" height="7" /><rect x="94" y="193" width="14" height="7" /><rect x="122" y="193" width="14" height="7" /><rect x="143" y="193" width="7" height="7" /><rect x="172" y="193" width="14" height="7" /><rect x="193" y="193" width="7" height="7" />
+      </g>
+      <!-- Bottom-right alignment pattern -->
+      <rect x="154" y="154" width="28" height="28" rx="4" fill="#0f172a" />
+      <rect x="160" y="160" width="16" height="16" rx="2" fill="#ffffff" />
+      <rect x="164" y="164" width="8" height="8" rx="1" fill="#0f766e" />
+      <rect x="188" y="154" width="12" height="7" fill="#0f172a" />
+      <rect x="188" y="168" width="12" height="7" fill="#0f172a" />
+      <rect x="154" y="188" width="7" height="12" fill="#0f172a" />
+      <rect x="188" y="186" width="12" height="14" fill="#0f172a" />
+      <!-- Center BillChung Badge -->
+      <rect x="81" y="81" width="48" height="48" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="2" />
+      <rect x="87" y="87" width="36" height="36" rx="9" fill="#0f766e" />
+      <path d="M97 96a2.5 2.5 0 0 1 2.5-2.5h11a2.5 2.5 0 0 1 2.5 2.5v16l-3.2-2-3.3 2-3.2-2-3.3 2-3-2V96Z" fill="#ffffff" />
+      <rect x="100" y="99" width="7" height="2.2" rx="1.1" fill="#0f766e" />
+      <rect x="100" y="103.5" width="10" height="1.8" rx="0.9" fill="#cbd5e1" />
+      <circle cx="111.5" cy="109.5" r="4.5" fill="#14b8a6" stroke="#fff" stroke-width="1.4" />
+      <path d="M109.3 109.5h4.4M111.5 107.3v4.4" stroke="#fcd34d" stroke-width="1.3" stroke-linecap="round" />
+    </symbol>
+  </svg>
+
+  <!-- 1. TOP STICKY BAR -->
+  <header class="ds-topbar">
+    <div class="ds-brand">
+      <img src="icon.svg" alt="BillChung Logo" class="ds-brand-logo" />
+      <div class="ds-brand-text">
+        <strong>BillChung — Design System &amp; Figma UI Kit</strong>
+        <span>Single Source of Truth · Light &amp; Dark Tokens · Offline Ready</span>
+      </div>
+    </div>
+
+    <nav class="ds-nav-links" aria-label="Điều hướng Design System">
+      <a href="#tokens">Tokens</a>
+      <a href="#typography">Typography</a>
+      <a href="#spacing">Spacing</a>
+      <a href="#components">Components</a>
+      <a href="#mobile-frames">Mobile Frames</a>
+      <a href="#desktop-frame">Desktop Frame</a>
+    </nav>
+
+    <div class="ds-topbar-actions">
+      <button type="button" class="btn btn-secondary btn-sm" id="themeToggle" aria-label="Đổi giao diện Sáng / Tối">
+        <svg width="15" height="15" id="themeIcon"><use href="#ic-moon"></use></svg>
+        <span id="themeLabel">Dark</span>
+      </button>
+      <a href="index.html" class="btn btn-primary btn-sm">← Quay lại App</a>
+    </div>
+  </header>
+
+  <main class="ds-wrap">
+    <!-- Hero Overview + Figma Structure Note -->
+    <section class="ds-hero" aria-label="Tổng quan Design System">
+      <div>
+        <div class="ds-eyebrow">
+          <svg width="13" height="13"><use href="#ic-figma"></use></svg>
+          Figma-ready UI Kit · v2.0
+        </div>
+        <h1>Hệ thống thiết kế &amp; UI Kit chuẩn Fintech cho BillChung</h1>
+        <p>
+          Tài liệu chuẩn hóa toàn bộ màu sắc, typography <strong>Be Vietnam Pro</strong>, lưới 4px/8pt,
+          thư viện component và 5 artboard hoàn chỉnh (4 Mobile 390×844 + 1 Desktop 1200px) —
+          sẵn sàng import trực tiếp vào Figma qua plugin <code>html.to.design</code> hoặc tái tạo biến (Variables) chính xác 1:1.
+        </p>
+        <div class="ds-hero-stats">
+          <div class="ds-stat-pill"><strong>42+</strong> Color Tokens</div>
+          <div class="ds-stat-pill"><strong>8</strong> Type Scales</div>
+          <div class="ds-stat-pill"><strong>4</strong> Mobile Frames</div>
+          <div class="ds-stat-pill"><strong>1</strong> Desktop Artboard</div>
+          <div class="ds-stat-pill"><strong>Light / Dark</strong> Theme Sync</div>
+        </div>
+      </div>
+
+      <aside class="ds-figma-note">
+        <div class="ds-figma-note-head">
+          <strong>
+            <svg width="16" height="16"><use href="#ic-figma"></use></svg>
+            Cấu trúc &amp; Quy ước đặt tên Figma
+          </strong>
+          <span class="badge badge-primary">Auto Layout</span>
+        </div>
+        <div class="ds-figma-tree">
+          <div class="ds-tree-item"><span class="ds-tree-dot" style="background:#0d9488"></span>BillChung / Tokens</div>
+          <div class="ds-tree-item"><span class="ds-tree-dot" style="background:#3b82f6"></span>BillChung / Components</div>
+          <div class="ds-tree-item"><span class="ds-tree-dot" style="background:#8b5cf6"></span>BillChung / Mobile</div>
+          <div class="ds-tree-item"><span class="ds-tree-dot" style="background:#f59e0b"></span>BillChung / Desktop</div>
+        </div>
+        <div class="ds-spec-row">
+          <span>Mobile Artboard: <b>390 × 844</b></span>
+          <span>Desktop Artboard: <b>1440 × 900</b></span>
+          <span>Grid System: <b>4px base / 8pt layout</b></span>
+          <span>Tip: <b>Click swatch để copy mã HEX</b></span>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ======================================================================
+         SECTION 1 — COLOR TOKENS & SEMANTIC PALETTE
+         ====================================================================== -->
+    <section class="ds-section" id="tokens">
+      <div class="ds-section-head">
+        <div>
+          <span class="ds-section-num">SECTION 01 · TOKENS</span>
+          <h2>Color Tokens &amp; Semantic Palette</h2>
+          <p>Click bất kỳ ô màu nào để sao chép mã HEX. Nhóm Surface, Border và Text tự cập nhật theo chế độ Sáng/Tối.</p>
+        </div>
+        <span class="badge badge-info">Source: css/tokens.css</span>
+      </div>
+
+      <div class="ds-subgroup-title">
+        <span>Primary Brand Scale — Teal</span>
+        <span class="ds-code">--color-primary-50 → --color-primary-900</span>
+      </div>
+      <div class="ds-swatch-grid" id="primarySwatches"></div>
+
+      <div class="ds-subgroup-title">
+        <span>Semantic Colors — Trạng thái nghiệp vụ</span>
+        <span class="ds-code">Success · Danger · Warning · Info · Purple</span>
+      </div>
+      <div class="ds-semantic-group">
+        <div class="ds-semantic-strips" id="semanticSwatches"></div>
+      </div>
+
+      <div class="ds-subgroup-title">
+        <span>Surfaces, Borders &amp; Text — Live Theme Tokens</span>
+        <span class="ds-code" id="activeThemeBadge">Đang hiển thị: Light Mode</span>
+      </div>
+      <div class="ds-swatch-grid surfaces" id="surfaceSwatches"></div>
+    </section>
+
+    <!-- ======================================================================
+         SECTION 2 — TYPOGRAPHY SCALE
+         ====================================================================== -->
+    <section class="ds-section" id="typography">
+      <div class="ds-section-head">
+        <div>
+          <span class="ds-section-num">SECTION 02 · TYPOGRAPHY</span>
+          <h2>Typography Scale — Be Vietnam Pro</h2>
+          <p>Tối ưu dấu tiếng Việt rõ nét, đi kèm <code>tabular-nums</code> giúp cột số tiền VND luôn thẳng hàng khi cuộn.</p>
+        </div>
+        <span class="badge badge-primary">font-sans · tabular-nums</span>
+      </div>
+
+      <div class="ds-type-grid">
+        <div class="ds-type-table">
+          <div class="ds-type-row">
+            <div class="ds-type-meta">
+              <strong>--text-3xl</strong>
+              <span>34px / 2.125rem · 800</span>
+              <span>Hero Balance</span>
+            </div>
+            <div class="ds-type-sample money" style="font-size:var(--text-3xl);font-weight:800;letter-spacing:-0.03em;line-height:1.1">
+              +2.450.000 ₫
+            </div>
+          </div>
+
+          <div class="ds-type-row">
+            <div class="ds-type-meta">
+              <strong>--text-2xl</strong>
+              <span>28px / 1.75rem · 800</span>
+              <span>Page Heading</span>
+            </div>
+            <div class="ds-type-sample" style="font-size:var(--text-2xl);font-weight:800;letter-spacing:-0.025em;line-height:1.2">
+              Tổng quan Đà Lạt 4N3Đ
+            </div>
+          </div>
+
+          <div class="ds-type-row">
+            <div class="ds-type-meta">
+              <strong>--text-xl</strong>
+              <span>22px / 1.375rem · 800</span>
+              <span>Section / Money Lg</span>
+            </div>
+            <div class="ds-type-sample" style="font-size:var(--text-xl);font-weight:800;letter-spacing:-0.02em;line-height:1.25">
+              Rút gọn nợ thông minh · 5 → 2
+            </div>
+          </div>
+
+          <div class="ds-type-row">
+            <div class="ds-type-meta">
+              <strong>--text-lg</strong>
+              <span>18px / 1.125rem · 700</span>
+              <span>Modal / Amount Card</span>
+            </div>
+            <div class="ds-type-sample" style="font-size:var(--text-lg);font-weight:700;letter-spacing:-0.015em;line-height:1.3">
+              Thêm hóa đơn &amp; chia theo món
+            </div>
+          </div>
+
+          <div class="ds-type-row">
+            <div class="ds-type-meta">
+              <strong>--text-md</strong>
+              <span>16px / 1rem · 700</span>
+              <span>Card Title</span>
+            </div>
+            <div class="ds-type-sample" style="font-size:var(--text-md);font-weight:700;line-height:1.4">
+              Lẩu bò Ba Toa — Quán gỗ cổ
+            </div>
+          </div>
+
+          <div class="ds-type-row">
+            <div class="ds-type-meta">
+              <strong>--text-base</strong>
+              <span>15px / 0.9375rem · 500</span>
+              <span>Body Default</span>
+            </div>
+            <div class="ds-type-sample" style="font-size:var(--text-base);font-weight:500;line-height:1.5">
+              Mỗi thành viên chỉ thanh toán đúng phần mình đã dùng.
+            </div>
+          </div>
+
+          <div class="ds-type-row">
+            <div class="ds-type-meta">
+              <strong>--text-sm</strong>
+              <span>13px / 0.8125rem · 600</span>
+              <span>Meta / Table / Input</span>
+            </div>
+            <div class="ds-type-sample" style="font-size:var(--text-sm);font-weight:600;color:var(--text-secondary)">
+              Minh &amp; Lan đã ứng · Chia theo 4 món ăn · VAT 8%
+            </div>
+          </div>
+
+          <div class="ds-type-row">
+            <div class="ds-type-meta">
+              <strong>--text-xs</strong>
+              <span>12px / 0.75rem · 700</span>
+              <span>Badge / Label / Date</span>
+            </div>
+            <div class="ds-type-sample" style="font-size:var(--text-xs);font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-tertiary)">
+              HÔM NAY · 18/04/2027 · CHỜ XÁC NHẬN
+            </div>
+          </div>
+        </div>
+
+        <div class="card ds-money-compare">
+          <div>
+            <h3 class="card-title">Hiển thị tiền tệ: Tabular Numerals</h3>
+            <p class="card-subtitle">So sánh thẳng hàng giữa <code>tabular-nums</code> và số thường</p>
+          </div>
+
+          <div class="ds-money-box">
+            <div class="ds-money-box-head">
+              <span class="text-pos">✓ Bật font-variant-numeric: tabular-nums</span>
+              <span class="badge badge-success">Khuyên dùng</span>
+            </div>
+            <div class="ds-money-line"><span>Tổng chi nhóm</span><span class="money">14.825.000 ₫</span></div>
+            <div class="ds-money-line"><span>Lẩu bò Ba Toa</span><span class="money text-pos">+2.450.000 ₫</span></div>
+            <div class="ds-money-line"><span>Cà phê Tùng</span><span class="money text-neg">-680.500 ₫</span></div>
+            <div class="ds-money-line"><span>Phí chia lẻ</span><span class="money">111.111 ₫</span></div>
+          </div>
+
+          <div class="ds-money-box">
+            <div class="ds-money-box-head">
+              <span class="text-muted">Proportional (không căn cột)</span>
+              <span class="badge">Mặc định</span>
+            </div>
+            <div class="ds-money-line" style="font-variant-numeric:normal"><span>Tổng chi nhóm</span><span>14.825.000 ₫</span></div>
+            <div class="ds-money-line" style="font-variant-numeric:normal"><span>Phí chia lẻ</span><span>111.111 ₫</span></div>
+          </div>
+
+          <div>
+            <div style="font-size:0.74rem;font-weight:700;color:var(--text-secondary)">Font Weights · Be Vietnam Pro</div>
+            <div class="ds-weights-row">
+              <div class="ds-weight-chip"><span class="aa" style="font-weight:400">Aa</span><span>400</span></div>
+              <div class="ds-weight-chip"><span class="aa" style="font-weight:500">Aa</span><span>500</span></div>
+              <div class="ds-weight-chip"><span class="aa" style="font-weight:600">Aa</span><span>600</span></div>
+              <div class="ds-weight-chip"><span class="aa" style="font-weight:700">Aa</span><span>700</span></div>
+              <div class="ds-weight-chip"><span class="aa" style="font-weight:800">Aa</span><span>800</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SECTION 3 — SPACING, BORDER RADIUS & ELEVATION
+         ====================================================================== -->
+    <section class="ds-section" id="spacing">
+      <div class="ds-section-head">
+        <div>
+          <span class="ds-section-num">SECTION 03 · FOUNDATIONS</span>
+          <h2>Spacing (4px Grid), Border Radius &amp; Elevation</h2>
+          <p>Nhịp khoảng cách 4px nhất quán cho Auto Layout Figma, bo góc mềm mại kiểu Fintech hiện đại.</p>
+        </div>
+        <span class="badge badge-purple">4px base · 8pt grid</span>
+      </div>
+
+      <div class="ds-foundations-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Spacing Scale</h3>
+              <p class="card-subtitle">Padding, gap và khoảng cách giữa các section</p>
+            </div>
+            <span class="badge">--space-*</span>
+          </div>
+          <div class="ds-space-list">
+            <div class="ds-space-item"><code>--space-1</code><span class="ds-space-val">4px</span><div class="ds-space-bar-track"><div class="ds-space-bar" style="width:8.3%"></div></div><span class="ds-space-use">Micro gap / badge</span></div>
+            <div class="ds-space-item"><code>--space-2</code><span class="ds-space-val">8px</span><div class="ds-space-bar-track"><div class="ds-space-bar" style="width:16.6%"></div></div><span class="ds-space-use">Button / chip gap</span></div>
+            <div class="ds-space-item"><code>--space-3</code><span class="ds-space-val">12px</span><div class="ds-space-bar-track"><div class="ds-space-bar" style="width:25%"></div></div><span class="ds-space-use">Input pad / row gap</span></div>
+            <div class="ds-space-item"><code>--space-4</code><span class="ds-space-val">16px</span><div class="ds-space-bar-track"><div class="ds-space-bar" style="width:33.3%"></div></div><span class="ds-space-use">Card gap / mobile</span></div>
+            <div class="ds-space-item"><code>--space-5</code><span class="ds-space-val">20px</span><div class="ds-space-bar-track"><div class="ds-space-bar" style="width:41.6%"></div></div><span class="ds-space-use">Card inner padding</span></div>
+            <div class="ds-space-item"><code>--space-6</code><span class="ds-space-val">24px</span><div class="ds-space-bar-track"><div class="ds-space-bar" style="width:50%"></div></div><span class="ds-space-use">Desktop gutter</span></div>
+            <div class="ds-space-item"><code>--space-8</code><span class="ds-space-val">32px</span><div class="ds-space-bar-track"><div class="ds-space-bar" style="width:66.6%"></div></div><span class="ds-space-use">Hero padding</span></div>
+            <div class="ds-space-item"><code>--space-10</code><span class="ds-space-val">40px</span><div class="ds-space-bar-track"><div class="ds-space-bar" style="width:83.3%"></div></div><span class="ds-space-use">Section break sm</span></div>
+            <div class="ds-space-item"><code>--space-12</code><span class="ds-space-val">48px</span><div class="ds-space-bar-track"><div class="ds-space-bar" style="width:100%"></div></div><span class="ds-space-use">Section break lg</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Border Radius</h3>
+              <p class="card-subtitle">Độ bo góc chuẩn từ badge nhỏ tới modal &amp; hero banner</p>
+            </div>
+            <span class="badge">--radius-*</span>
+          </div>
+          <div class="ds-radius-grid">
+            <div class="ds-radius-card" style="border-radius:var(--radius-xs)"><code>--radius-xs</code><span>6px · Tag / Kbd</span></div>
+            <div class="ds-radius-card" style="border-radius:var(--radius-sm)"><code>--radius-sm</code><span>10px · Button / Input</span></div>
+            <div class="ds-radius-card" style="border-radius:var(--radius-md)"><code>--radius-md</code><span>14px · Expense / Debt</span></div>
+            <div class="ds-radius-card" style="border-radius:var(--radius-lg)"><code>--radius-lg</code><span>18px · Card / QR</span></div>
+            <div class="ds-radius-card" style="border-radius:var(--radius-xl)"><code>--radius-xl</code><span>24px · Hero / Modal</span></div>
+            <div class="ds-radius-card" style="border-radius:var(--radius-full)"><code>--radius-full</code><span>9999px · Pill / Avatar</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ds-subgroup-title" style="margin-top:26px">
+        <span>Elevation &amp; Shadows</span>
+        <span class="ds-code">Tối ưu độ tương phản cho cả Light &amp; Dark surface</span>
+      </div>
+      <div class="ds-shadow-grid">
+        <div class="ds-shadow-box" style="box-shadow:var(--shadow-xs)"><code>--shadow-xs</code><span>Default card</span></div>
+        <div class="ds-shadow-box" style="box-shadow:var(--shadow-sm)"><code>--shadow-sm</code><span>Hover / Sticky</span></div>
+        <div class="ds-shadow-box" style="box-shadow:var(--shadow-md)"><code>--shadow-md</code><span>Hero / Dropdown</span></div>
+        <div class="ds-shadow-box" style="box-shadow:var(--shadow-lg)"><code>--shadow-lg</code><span>Modal / Toast</span></div>
+        <div class="ds-shadow-box" style="box-shadow:var(--shadow-primary);border-color:var(--color-primary-300)"><code style="color:var(--color-primary-600)">--shadow-primary</code><span>Primary CTA / FAB</span></div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SECTION 4 — CORE COMPONENTS LIBRARY
+         ====================================================================== -->
+    <section class="ds-section" id="components">
+      <div class="ds-section-head">
+        <div>
+          <span class="ds-section-num">SECTION 04 · COMPONENTS</span>
+          <h2>Core Components Library</h2>
+          <p>Sticker sheet đầy đủ các thành phần dùng chung của BillChung — hỗ trợ tương tác trực tiếp ngay trên trang.</p>
+        </div>
+        <span class="badge badge-success">Interactive Preview</span>
+      </div>
+
+      <div class="ds-canvas-grid">
+        <!-- Buttons -->
+        <article class="ds-sticker">
+          <div class="ds-sticker-head">
+            <strong>Buttons</strong>
+            <code>.btn · variants &amp; sizes</code>
+          </div>
+          <div class="ds-sticker-body dotted">
+            <div class="row-wrap">
+              <button type="button" class="btn btn-primary">+ Thêm hóa đơn</button>
+              <button type="button" class="btn btn-secondary">Xuất báo cáo</button>
+              <button type="button" class="btn btn-soft">Mã VietQR</button>
+              <button type="button" class="btn btn-success">Đã thanh toán</button>
+              <button type="button" class="btn btn-danger-soft">Xóa nhóm</button>
+              <button type="button" class="btn btn-ghost">Hủy bỏ</button>
+            </div>
+            <div style="border-top:1px dashed var(--border-subtle);padding-top:14px">
+              <div style="font-size:0.72rem;font-weight:700;color:var(--text-tertiary);margin-bottom:8px">Sizes: lg (46px) · md (40px) · sm (32px) · xs (28px) · icon</div>
+              <div class="row-wrap">
+                <button type="button" class="btn btn-primary btn-lg">Lưu &amp; chia bill</button>
+                <button type="button" class="btn btn-primary">Mặc định</button>
+                <button type="button" class="btn btn-secondary btn-sm">Sao chép STK</button>
+                <button type="button" class="btn btn-soft btn-xs">Tất cả</button>
+                <button type="button" class="btn-icon" aria-label="Tìm kiếm" style="border-color:var(--border-default);background:var(--bg-surface)">
+                  <svg width="16" height="16"><use href="#ic-search"></use></svg>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" disabled style="opacity:.48;cursor:not-allowed">Disabled</button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Inputs & Large Money Input -->
+        <article class="ds-sticker">
+          <div class="ds-sticker-head">
+            <strong>Inputs &amp; Large Money Input</strong>
+            <code>.input · .input-lg-money</code>
+          </div>
+          <div class="ds-sticker-body">
+            <div class="form-group">
+              <label class="form-label" for="demo-money">Tổng tiền hóa đơn <span class="badge badge-primary">tabular-nums</span></label>
+              <div class="ds-input-money-wrap">
+                <input id="demo-money" class="input input-lg-money" type="text" value="1.280.000" />
+                <span class="ds-currency-suffix">₫</span>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="demo-search">Tìm kiếm bill</label>
+                <div class="ds-search-wrap">
+                  <svg width="15" height="15"><use href="#ic-search"></use></svg>
+                  <input id="demo-search" class="input" type="text" placeholder="Lẩu bò, cà phê..." />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="demo-cat">Danh mục</label>
+                <select id="demo-cat" class="select">
+                  <option>🍜 Ăn uống</option>
+                  <option>🏨 Lưu trú</option>
+                  <option>🛵 Di chuyển</option>
+                  <option>🎟️ Vé tham quan</option>
+                </select>
+              </div>
+            </div>
+            <div class="row-wrap">
+              <div class="validation-pill ok" style="flex:1"><span>✓ Khớp tổng hóa đơn</span><span class="money">1.280.000 ₫</span></div>
+              <div class="validation-pill err" style="flex:1"><span>! Còn thiếu</span><span class="money">-50.000 ₫</span></div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Badges, Chips & Avatar Stack -->
+        <article class="ds-sticker">
+          <div class="ds-sticker-head">
+            <strong>Badges, Chips &amp; Avatar Stack</strong>
+            <code>.badge · .chip-toggle · .avatar-stack</code>
+          </div>
+          <div class="ds-sticker-body">
+            <div>
+              <div style="font-size:0.72rem;font-weight:700;color:var(--text-tertiary);margin-bottom:8px">Semantic Badges</div>
+              <div class="row-wrap">
+                <span class="badge">Mặc định</span>
+                <span class="badge badge-primary">Chia theo món</span>
+                <span class="badge badge-success">Đã thanh toán</span>
+                <span class="badge badge-danger">Quá hạn 2 ngày</span>
+                <span class="badge badge-warning">Chờ xác nhận</span>
+                <span class="badge badge-info">Đa người trả</span>
+                <span class="badge badge-purple">VAT 8%</span>
+              </div>
+            </div>
+            <div>
+              <div style="font-size:0.72rem;font-weight:700;color:var(--text-tertiary);margin-bottom:8px">Interactive Member Toggle Chips (bấm để thử)</div>
+              <div class="chip-grid" id="demoChips">
+                <button type="button" class="chip-toggle selected">M · Minh</button>
+                <button type="button" class="chip-toggle selected">L · Lan</button>
+                <button type="button" class="chip-toggle selected">T · Tuấn</button>
+                <button type="button" class="chip-toggle">H · Hùng</button>
+                <button type="button" class="chip-toggle">N · Ngọc</button>
+              </div>
+            </div>
+            <div class="row-between" style="flex-wrap:wrap;padding-top:6px;border-top:1px dashed var(--border-subtle)">
+              <div class="row">
+                <div class="avatar-stack">
+                  <span class="avatar avatar-sm" style="background:#0f766e">M</span>
+                  <span class="avatar avatar-sm" style="background:#2563eb">L</span>
+                  <span class="avatar avatar-sm" style="background:#d97706">T</span>
+                  <span class="avatar avatar-sm" style="background:#7c3aed">H</span>
+                  <span class="avatar avatar-sm" style="background:var(--bg-surface-hover);color:var(--text-secondary)">+2</span>
+                </div>
+                <span style="font-size:0.76rem;color:var(--text-tertiary)">6 thành viên</span>
+              </div>
+              <div class="row">
+                <span class="avatar" style="background:#0f766e">M</span>
+                <span class="avatar avatar-lg" style="background:linear-gradient(135deg,#0f766e,#0e7490)">BC</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Segmented Control & Tabs -->
+        <article class="ds-sticker">
+          <div class="ds-sticker-head">
+            <strong>Segmented Control &amp; Tabs</strong>
+            <code>.segmented · .group-tabs</code>
+          </div>
+          <div class="ds-sticker-body">
+            <div>
+              <div style="font-size:0.72rem;font-weight:700;color:var(--text-tertiary);margin-bottom:8px">5-Mode Split Segmented Control</div>
+              <div class="segmented" data-interactive-group>
+                <button type="button">Chia đều</button>
+                <button type="button">Số tiền</button>
+                <button type="button">%</button>
+                <button type="button">Tỷ trọng</button>
+                <button type="button" class="active">Theo món</button>
+              </div>
+            </div>
+            <div>
+              <div style="font-size:0.72rem;font-weight:700;color:var(--text-tertiary);margin-bottom:8px">Group Navigation Tabs</div>
+              <div class="group-tabs" style="margin-bottom:0" data-interactive-group>
+                <button type="button" class="tab-btn active">Hóa đơn <span class="tab-count">12</span></button>
+                <button type="button" class="tab-btn">Số dư</button>
+                <button type="button" class="tab-btn">Rút gọn nợ <span class="tab-count">2</span></button>
+                <button type="button" class="tab-btn">Thống kê</button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Budget Bar & Member Balance Rows -->
+        <article class="ds-sticker ds-canvas-full">
+          <div class="ds-sticker-head">
+            <strong>Progress — Budget Bar &amp; Member Balance Row</strong>
+            <code>.budget-bar · .balance-row</code>
+          </div>
+          <div class="ds-sticker-body">
+            <div class="grid grid-3" style="gap:18px">
+              <div>
+                <div class="row-between" style="font-size:0.78rem;margin-bottom:6px">
+                  <strong>Ăn uống · An toàn (48%)</strong>
+                  <span class="money text-pos">2,4tr / 5tr</span>
+                </div>
+                <div class="budget-bar"><div class="budget-bar-fill" style="width:48%"></div></div>
+              </div>
+              <div>
+                <div class="row-between" style="font-size:0.78rem;margin-bottom:6px">
+                  <strong>Lưu trú · Cảnh báo (78%)</strong>
+                  <span class="money text-warn">7,8tr / 10tr</span>
+                </div>
+                <div class="budget-bar"><div class="budget-bar-fill warn" style="width:78%"></div></div>
+              </div>
+              <div>
+                <div class="row-between" style="font-size:0.78rem;margin-bottom:6px">
+                  <strong>Vé chơi · Vượt mức (104%)</strong>
+                  <span class="money text-neg">3,12tr / 3tr</span>
+                </div>
+                <div class="budget-bar"><div class="budget-bar-fill danger" style="width:100%"></div></div>
+              </div>
+            </div>
+            <div style="border-top:1px dashed var(--border-subtle);padding-top:12px">
+              <div class="balance-row">
+                <div class="row"><span class="avatar avatar-sm" style="background:#0f766e">M</span><strong style="font-size:0.86rem">Minh (Bạn)</strong></div>
+                <div class="balance-bar-track"><div class="balance-bar-center"></div><div class="balance-bar-seg pos" style="width:42%"></div></div>
+                <strong class="money text-pos" style="font-size:0.9rem;min-width:110px;text-align:right">+1.240.000 ₫</strong>
+              </div>
+              <div class="balance-row">
+                <div class="row"><span class="avatar avatar-sm" style="background:#2563eb">L</span><strong style="font-size:0.86rem">Lan</strong></div>
+                <div class="balance-bar-track"><div class="balance-bar-center"></div><div class="balance-bar-seg pos" style="width:18%"></div></div>
+                <strong class="money text-pos" style="font-size:0.9rem;min-width:110px;text-align:right">+320.000 ₫</strong>
+              </div>
+              <div class="balance-row">
+                <div class="row"><span class="avatar avatar-sm" style="background:#d97706">T</span><strong style="font-size:0.86rem">Tuấn</strong></div>
+                <div class="balance-bar-track"><div class="balance-bar-center"></div><div class="balance-bar-seg neg" style="width:30%"></div></div>
+                <strong class="money text-neg" style="font-size:0.9rem;min-width:110px;text-align:right">-680.000 ₫</strong>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Expense Item & Debt Transfer Cards -->
+        <article class="ds-sticker">
+          <div class="ds-sticker-head">
+            <strong>Expense Item &amp; Debt Transfer Cards</strong>
+            <code>.expense-item · .debt-card</code>
+          </div>
+          <div class="ds-sticker-body dotted">
+            <div class="expense-item">
+              <div class="expense-cat-icon" style="background:var(--color-warning-50)">🍲</div>
+              <div class="expense-body">
+                <div class="expense-title">
+                  Lẩu bò Ba Toa
+                  <span class="badge badge-primary">Chia theo món</span>
+                  <span class="badge badge-info">Đa người trả</span>
+                </div>
+                <div class="expense-meta">
+                  <span>Minh &amp; Lan ứng trước</span><span>·</span><span>5 người tham gia</span><span>·</span><span>VAT 8%</span>
+                </div>
+              </div>
+              <div class="expense-right">
+                <div class="expense-amount money">1.280.000 ₫</div>
+                <div class="expense-impact text-pos money">Bạn +340.000 ₫</div>
+              </div>
+            </div>
+
+            <div class="debt-card highlight">
+              <div class="debt-flow">
+                <span class="avatar avatar-sm" style="background:#d97706">T</span>
+                <strong style="font-size:0.9rem">Tuấn</strong>
+                <span class="debt-arrow">→ trả</span>
+                <span class="avatar avatar-sm" style="background:#0f766e">M</span>
+                <strong style="font-size:0.9rem">Minh</strong>
+              </div>
+              <div class="row" style="flex-wrap:wrap">
+                <span class="debt-amount money">680.000 ₫</span>
+                <button type="button" class="btn btn-primary btn-sm">Mã VietQR</button>
+                <button type="button" class="btn btn-secondary btn-sm">Đã trả</button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- VietQR Preview Card -->
+        <article class="ds-sticker">
+          <div class="ds-sticker-head">
+            <strong>VietQR Preview Card (Offline SVG)</strong>
+            <code>.qr-card · Napas 247</code>
+          </div>
+          <div class="ds-sticker-body dotted" style="align-items:center">
+            <div class="qr-card" style="width:100%;max-width:340px">
+              <div class="row-between" style="margin-bottom:4px">
+                <strong style="font-size:0.86rem;color:#0f766e">VIETQR · NAPAS 247</strong>
+                <span style="font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:999px;background:#f0fdfa;color:#0f766e">Vietcombank</span>
+              </div>
+              <svg class="ds-qr-svg" viewBox="0 0 210 210" aria-label="Mã VietQR minh họa"><use href="#svg-vietqr"></use></svg>
+              <div style="font-size:1.18rem;font-weight:800;color:#0f172a;letter-spacing:-0.02em" class="money">680.000 ₫</div>
+              <div style="font-size:0.74rem;color:#64748b;margin-bottom:10px">NGUYEN VAN MINH · Nội dung: DA LAT TUAN TRA MINH</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:#f8faf9;border:1px solid #e2e8f0;font-size:0.8rem">
+                <strong style="font-family:var(--font-mono);color:#0f172a">1024 8899 6612</strong>
+                <button type="button" class="btn btn-soft btn-xs" data-copy="102488996612" data-copy-label="STK 1024 8899 6612">Sao chép STK</button>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SECTION 5 — MOBILE SCREEN FRAMES (4 × iPhone 390×844)
+         ====================================================================== -->
+    <section class="ds-section" id="mobile-frames">
+      <div class="ds-section-head">
+        <div>
+          <span class="ds-section-num">SECTION 05 · MOBILE ARTBOARDS</span>
+          <h2>Mobile Screen Frames — iPhone 390 × 844</h2>
+          <p>4 luồng màn hình cốt lõi đặt cạnh nhau đúng chuẩn Figma. Kéo ngang để xem đầy đủ từng artboard.</p>
+        </div>
+        <span class="badge badge-primary">BillChung / Mobile · 4 Screens</span>
+      </div>
+
+      <div class="ds-mobile-scroller">
+        <!-- FRAME 01: Trang chủ / Tổng quan nhóm -->
+        <div class="ds-artboard-col">
+          <div class="ds-artboard-label">
+            <strong>01 · Trang chủ / Tổng quan</strong>
+            <span>390 × 844</span>
+          </div>
+          <div class="ds-phone-frame">
+            <div class="ds-status-bar">
+              <span>9:41</span>
+              <span class="ds-dynamic-island"></span>
+              <span class="ds-status-icons">5G · 100%</span>
+            </div>
+            <div class="ds-phone-header">
+              <div class="row" style="gap:9px">
+                <img src="icon.svg" alt="" width="30" height="30" style="border-radius:8px" />
+                <div>
+                  <div style="font-size:0.7rem;color:var(--text-tertiary);font-weight:600">Chào buổi sáng 👋</div>
+                  <strong style="font-size:0.96rem;letter-spacing:-0.02em">Minh Nguyễn</strong>
+                </div>
+              </div>
+              <button type="button" class="btn-icon" style="width:32px;height:32px;background:var(--bg-surface-muted);border:1px solid var(--border-subtle)" aria-label="Thông báo">🔔</button>
+            </div>
+            <div class="ds-phone-body">
+              <div class="hero-banner">
+                <div class="hero-label">Vị thế ròng của bạn</div>
+                <div class="hero-amount money">+1.240.000 ₫</div>
+                <div class="hero-hint">Bạn đang được các nhóm hoàn lại</div>
+                <div class="hero-metrics">
+                  <div class="hero-metric"><span>Tổng chi T4</span><strong class="money">14,8tr</strong></div>
+                  <div class="hero-metric"><span>Cần thu</span><strong class="money" style="color:#a7f3d0">+1,92tr</strong></div>
+                  <div class="hero-metric"><span>Phải trả</span><strong class="money" style="color:#fecaca">-680k</strong></div>
+                </div>
+              </div>
+
+              <div class="grid grid-2" style="gap:10px">
+                <div class="stat-card" style="padding:12px">
+                  <span class="stat-label">Nhóm đang mở</span>
+                  <strong class="stat-value money" style="font-size:1.15rem">3 nhóm</strong>
+                  <span class="stat-foot">12 bill chưa chốt</span>
+                </div>
+                <div class="stat-card" style="padding:12px">
+                  <span class="stat-label">Giao dịch cần trả</span>
+                  <strong class="stat-value money text-pos" style="font-size:1.15rem">2 lượt</strong>
+                  <span class="stat-foot">Đã rút gọn từ 5</span>
+                </div>
+              </div>
+
+              <div class="row-between" style="margin-top:2px">
+                <strong style="font-size:0.9rem">Nhóm của bạn</strong>
+                <span style="font-size:0.74rem;font-weight:700;color:var(--color-primary-700)">+ Tạo nhóm</span>
+              </div>
+
+              <div class="group-card">
+                <div class="group-card-head">
+                  <div class="group-emoji" style="background:var(--color-primary-50)">🏔️</div>
+                  <div style="flex:1;min-width:0">
+                    <h4 class="group-card-title">Đà Lạt 4N3Đ</h4>
+                    <div class="group-card-sub">12 hóa đơn · Cập nhật 10p trước</div>
+                  </div>
+                  <span class="badge badge-success money">+860k</span>
+                </div>
+                <div class="row-between">
+                  <div class="avatar-stack">
+                    <span class="avatar avatar-sm" style="background:#0f766e">M</span>
+                    <span class="avatar avatar-sm" style="background:#2563eb">L</span>
+                    <span class="avatar avatar-sm" style="background:#d97706">T</span>
+                    <span class="avatar avatar-sm" style="background:#7c3aed">H</span>
+                    <span class="avatar avatar-sm" style="background:#db2777">N</span>
+                  </div>
+                  <span class="money" style="font-size:0.76rem;color:var(--text-tertiary)"><b>10,85tr</b> / 15tr</span>
+                </div>
+                <div class="budget-bar"><div class="budget-bar-fill warn" style="width:72%"></div></div>
+              </div>
+
+              <div class="group-card">
+                <div class="group-card-head">
+                  <div class="group-emoji" style="background:var(--color-warning-50)">🍜</div>
+                  <div style="flex:1;min-width:0">
+                    <h4 class="group-card-title">Ăn trưa văn phòng</h4>
+                    <div class="group-card-sub">8 hóa đơn · Tháng 4/2027</div>
+                  </div>
+                  <span class="badge badge-danger money">-120k</span>
+                </div>
+                <div class="row-between">
+                  <div class="avatar-stack">
+                    <span class="avatar avatar-sm" style="background:#0f766e">M</span>
+                    <span class="avatar avatar-sm" style="background:#059669">K</span>
+                    <span class="avatar avatar-sm" style="background:#0284c7">V</span>
+                  </div>
+                  <span class="money" style="font-size:0.76rem;color:var(--text-tertiary)"><b>1,35tr</b> / 3tr</span>
+                </div>
+                <div class="budget-bar"><div class="budget-bar-fill" style="width:45%"></div></div>
+              </div>
+            </div>
+            <div class="ds-phone-bottom-nav">
+              <div class="ds-phone-bn-item active"><span class="ic">🏠</span><span>Tổng quan</span></div>
+              <div class="ds-phone-bn-item"><span class="ic">👥</span><span>Nhóm</span></div>
+              <div class="ds-phone-bn-add">+</div>
+              <div class="ds-phone-bn-item"><span class="ic">🔁</span><span>Nợ</span></div>
+              <div class="ds-phone-bn-item"><span class="ic">⚙️</span><span>Cài đặt</span></div>
+              <span class="ds-home-indicator"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- FRAME 02: Chi tiết nhóm — Danh sách hóa đơn -->
+        <div class="ds-artboard-col">
+          <div class="ds-artboard-label">
+            <strong>02 · Chi tiết nhóm &amp; Hóa đơn</strong>
+            <span>390 × 844</span>
+          </div>
+          <div class="ds-phone-frame">
+            <div class="ds-status-bar teal">
+              <span>9:41</span>
+              <span class="ds-dynamic-island"></span>
+              <span class="ds-status-icons">5G · 100%</span>
+            </div>
+            <div class="ds-phone-header teal">
+              <div class="row" style="gap:9px">
+                <span style="font-size:1.1rem;font-weight:700">←</span>
+                <div>
+                  <strong style="font-size:0.98rem;display:block;line-height:1.15">Đà Lạt 4N3Đ 🏔️</strong>
+                  <span style="font-size:0.7rem;opacity:.85">5 thành viên · Tổng chi 10.850.000 ₫</span>
+                </div>
+              </div>
+              <span style="font-size:0.9rem;opacity:.9">⋯</span>
+            </div>
+            <div class="ds-phone-body">
+              <div class="group-tabs" style="margin-bottom:0;padding:4px">
+                <button type="button" class="tab-btn active" style="flex:1;justify-content:center;padding:7px 8px;font-size:0.76rem">Hóa đơn <span class="tab-count">12</span></button>
+                <button type="button" class="tab-btn" style="flex:1;justify-content:center;padding:7px 8px;font-size:0.76rem">Số dư</button>
+                <button type="button" class="tab-btn" style="flex:1;justify-content:center;padding:7px 8px;font-size:0.76rem">Rút gọn</button>
+              </div>
+
+              <div class="ds-search-wrap">
+                <svg width="14" height="14"><use href="#ic-search"></use></svg>
+                <input class="input" style="height:36px;font-size:0.8rem" type="text" placeholder="Tìm hóa đơn, người trả..." readonly />
+              </div>
+
+              <div class="row-wrap" style="gap:6px">
+                <span class="ds-chip-xs selected">Tất cả</span>
+                <span class="ds-chip-xs">🍜 Ăn uống</span>
+                <span class="ds-chip-xs">🏨 Lưu trú</span>
+                <span class="ds-chip-xs">🛵 Đi lại</span>
+              </div>
+
+              <div class="expense-date-group" style="margin-top:4px">Hôm nay · 18/04/2027</div>
+
+              <div class="expense-item">
+                <div class="expense-cat-icon" style="background:var(--color-warning-50)">🍲</div>
+                <div class="expense-body">
+                  <div class="expense-title">Lẩu bò Ba Toa <span class="badge badge-primary" style="font-size:.63rem;padding:2px 6px">Theo món</span></div>
+                  <div class="expense-meta"><span>Minh &amp; Lan ứng</span><span>·</span><span>5 người</span></div>
+                </div>
+                <div class="expense-right">
+                  <div class="expense-amount money">1.280.000 ₫</div>
+                  <div class="expense-impact text-pos money">+340.000 ₫</div>
+                </div>
+              </div>
+
+              <div class="expense-item">
+                <div class="expense-cat-icon" style="background:var(--color-info-50)">☕</div>
+                <div class="expense-body">
+                  <div class="expense-title">Cà phê Tùng <span class="badge badge-info" style="font-size:.63rem;padding:2px 6px">Đa người trả</span></div>
+                  <div class="expense-meta"><span>3 người trả</span><span>·</span><span>Chia đều</span></div>
+                </div>
+                <div class="expense-right">
+                  <div class="expense-amount money">420.000 ₫</div>
+                  <div class="expense-impact text-neg money">-84.000 ₫</div>
+                </div>
+              </div>
+
+              <div class="expense-date-group">Hôm qua · 17/04/2027</div>
+
+              <div class="expense-item">
+                <div class="expense-cat-icon" style="background:var(--color-purple-50)">🏡</div>
+                <div class="expense-body">
+                  <div class="expense-title">Homestay Pine Hill</div>
+                  <div class="expense-meta"><span>Tuấn ứng trước</span><span>·</span><span>Chia đều 5 người</span></div>
+                </div>
+                <div class="expense-right">
+                  <div class="expense-amount money">3.500.000 ₫</div>
+                  <div class="expense-impact text-neg money">-700.000 ₫</div>
+                </div>
+              </div>
+
+              <div class="expense-item">
+                <div class="expense-cat-icon" style="background:var(--color-success-50)">🛵</div>
+                <div class="expense-body">
+                  <div class="expense-title">Thuê xe máy ga <span class="badge badge-purple" style="font-size:.63rem;padding:2px 6px">Tỷ trọng</span></div>
+                  <div class="expense-meta"><span>Minh ứng trước</span><span>·</span><span>3 xe / 2 ngày</span></div>
+                </div>
+                <div class="expense-right">
+                  <div class="expense-amount money">600.000 ₫</div>
+                  <div class="expense-impact text-pos money">+450.000 ₫</div>
+                </div>
+              </div>
+
+              <div class="expense-item">
+                <div class="expense-cat-icon" style="background:var(--color-danger-50)">🍢</div>
+                <div class="expense-body">
+                  <div class="expense-title">Chợ đêm Đà Lạt</div>
+                  <div class="expense-meta"><span>Lan ứng trước</span><span>·</span><span>4 người</span></div>
+                </div>
+                <div class="expense-right">
+                  <div class="expense-amount money">380.000 ₫</div>
+                  <div class="expense-impact text-neg money">-95.000 ₫</div>
+                </div>
+              </div>
+            </div>
+            <div class="ds-phone-bottom-nav">
+              <div class="ds-phone-bn-item"><span class="ic">🏠</span><span>Tổng quan</span></div>
+              <div class="ds-phone-bn-item active"><span class="ic">👥</span><span>Nhóm</span></div>
+              <div class="ds-phone-bn-add">+</div>
+              <div class="ds-phone-bn-item"><span class="ic">🔁</span><span>Nợ</span></div>
+              <div class="ds-phone-bn-item"><span class="ic">⚙️</span><span>Cài đặt</span></div>
+              <span class="ds-home-indicator"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- FRAME 03: Rút gọn nợ & Mã VietQR -->
+        <div class="ds-artboard-col">
+          <div class="ds-artboard-label">
+            <strong>03 · Rút gọn nợ &amp; VietQR</strong>
+            <span>390 × 844</span>
+          </div>
+          <div class="ds-phone-frame">
+            <div class="ds-status-bar">
+              <span>9:41</span>
+              <span class="ds-dynamic-island"></span>
+              <span class="ds-status-icons">5G · 100%</span>
+            </div>
+            <div class="ds-phone-header">
+              <div class="row" style="gap:9px">
+                <span style="font-size:1.1rem;font-weight:700">←</span>
+                <div>
+                  <strong style="font-size:0.96rem;display:block;line-height:1.15">Rút gọn nợ &amp; VietQR</strong>
+                  <span style="font-size:0.7rem;color:var(--text-tertiary)">Đà Lạt 4N3Đ · Tự động tối ưu</span>
+                </div>
+              </div>
+              <span class="badge badge-success">Tối ưu 60%</span>
+            </div>
+            <div class="ds-phone-body">
+              <div class="debt-summary-banner" style="margin-bottom:0;padding:12px 14px">
+                <div>
+                  <strong style="font-size:0.88rem;color:var(--color-primary-700);display:block">⚡ 5 → 2 giao dịch</strong>
+                  <span style="font-size:0.72rem;color:var(--text-secondary)">Tiết kiệm 3 lần chuyển khoản giữa nhóm</span>
+                </div>
+                <span class="badge badge-primary">Đã tối ưu</span>
+              </div>
+
+              <div class="debt-card highlight">
+                <div class="row-between" style="width:100%">
+                  <div class="debt-flow">
+                    <span class="avatar avatar-sm" style="background:#d97706">T</span>
+                    <strong>Tuấn</strong>
+                    <span class="debt-arrow">→</span>
+                    <span class="avatar avatar-sm" style="background:#0f766e">M</span>
+                    <strong>Minh</strong>
+                  </div>
+                  <span class="debt-amount money">680.000 ₫</span>
+                </div>
+                <div class="row-between" style="width:100%">
+                  <span class="badge badge-warning">Chờ chuyển</span>
+                  <span style="font-size:0.72rem;font-weight:700;color:var(--color-primary-700)">Đang mở VietQR ↓</span>
+                </div>
+              </div>
+
+              <div class="debt-card">
+                <div class="row-between" style="width:100%">
+                  <div class="debt-flow">
+                    <span class="avatar avatar-sm" style="background:#7c3aed">H</span>
+                    <strong>Hùng</strong>
+                    <span class="debt-arrow">→</span>
+                    <span class="avatar avatar-sm" style="background:#2563eb">L</span>
+                    <strong>Lan</strong>
+                  </div>
+                  <span class="money" style="font-size:0.96rem;font-weight:800;color:var(--text-primary)">320.000 ₫</span>
+                </div>
+                <div class="row-between" style="width:100%">
+                  <span class="badge badge-success">✓ Đã xác nhận</span>
+                  <button type="button" class="btn btn-secondary btn-xs">Hoàn tác</button>
+                </div>
+              </div>
+
+              <div class="qr-card" style="padding:14px">
+                <div class="row-between">
+                  <strong style="font-size:0.78rem;color:#0f766e">VIETQR · VIETCOMBANK</strong>
+                  <span style="font-size:0.66rem;font-weight:700;color:#64748b">Napas 247</span>
+                </div>
+                <svg class="ds-qr-svg compact" viewBox="0 0 210 210" aria-label="Mã VietQR thanh toán"><use href="#svg-vietqr"></use></svg>
+                <div class="money" style="font-size:1.12rem;font-weight:800;color:#0f172a">680.000 ₫</div>
+                <div style="font-size:0.7rem;color:#64748b;margin:2px 0 8px">NGUYEN VAN MINH · DA LAT TUAN TRA MINH</div>
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-radius:9px;background:#f8faf9;border:1px solid #e2e8f0;font-size:0.76rem">
+                  <strong style="font-family:var(--font-mono);color:#0f172a">1024 8899 6612</strong>
+                  <button type="button" class="btn btn-soft btn-xs" data-copy="102488996612" data-copy-label="STK 1024 8899 6612">Copy STK</button>
+                </div>
+                <button type="button" class="btn btn-success btn-sm" style="width:100%;margin-top:8px">✓ Đánh dấu đã nhận tiền</button>
+              </div>
+            </div>
+            <div class="ds-phone-bottom-nav">
+              <div class="ds-phone-bn-item"><span class="ic">🏠</span><span>Tổng quan</span></div>
+              <div class="ds-phone-bn-item"><span class="ic">👥</span><span>Nhóm</span></div>
+              <div class="ds-phone-bn-add">+</div>
+              <div class="ds-phone-bn-item active"><span class="ic">🔁</span><span>Nợ</span></div>
+              <div class="ds-phone-bn-item"><span class="ic">⚙️</span><span>Cài đặt</span></div>
+              <span class="ds-home-indicator"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- FRAME 04: Thêm hóa đơn — Chia theo món -->
+        <div class="ds-artboard-col">
+          <div class="ds-artboard-label">
+            <strong>04 · Thêm hóa đơn · Theo món</strong>
+            <span>390 × 844</span>
+          </div>
+          <div class="ds-phone-frame">
+            <div class="ds-status-bar">
+              <span>9:41</span>
+              <span class="ds-dynamic-island"></span>
+              <span class="ds-status-icons">5G · 100%</span>
+            </div>
+            <div class="ds-phone-header">
+              <div>
+                <strong style="font-size:0.98rem;display:block;line-height:1.15">Thêm hóa đơn mới</strong>
+                <span style="font-size:0.7rem;color:var(--text-tertiary)">Đà Lạt 4N3Đ · Tự động chia lẻ</span>
+              </div>
+              <span style="width:28px;height:28px;border-radius:50%;background:var(--bg-surface-muted);display:inline-flex;align-items:center;justify-content:center;font-size:0.8rem">✕</span>
+            </div>
+            <div class="ds-phone-body">
+              <div class="form-group" style="gap:4px">
+                <label class="form-label" style="font-size:0.72rem">Tên hóa đơn</label>
+                <input class="input" style="height:36px;font-size:0.84rem;font-weight:700" type="text" value="Lẩu bò Ba Toa" readonly />
+              </div>
+
+              <div class="form-group" style="gap:4px">
+                <label class="form-label" style="font-size:0.72rem">Tổng tiền (VND) <span class="text-muted">Người trả: Minh</span></label>
+                <div class="ds-input-money-wrap">
+                  <input class="input input-lg-money" style="height:44px;font-size:1.25rem" type="text" value="1.280.000" readonly />
+                  <span class="ds-currency-suffix" style="font-size:0.9rem">₫</span>
+                </div>
+              </div>
+
+              <div>
+                <div style="font-size:0.72rem;font-weight:700;color:var(--text-secondary);margin-bottom:5px">Kiểu chia (5 chế độ)</div>
+                <div class="segmented">
+                  <button type="button">Đều</button>
+                  <button type="button">Tiền</button>
+                  <button type="button">%</button>
+                  <button type="button">Tỷ trọng</button>
+                  <button type="button" class="active">Theo món</button>
+                </div>
+              </div>
+
+              <div class="item-card" style="padding:10px;gap:7px">
+                <div class="row-between">
+                  <strong style="font-size:0.8rem">1. Lẩu bò đặc biệt (x2)</strong>
+                  <span class="money" style="font-size:0.8rem;font-weight:800">680.000 ₫</span>
+                </div>
+                <div class="row-wrap" style="gap:5px">
+                  <span class="ds-chip-xs selected">Minh</span>
+                  <span class="ds-chip-xs selected">Lan</span>
+                  <span class="ds-chip-xs selected">Tuấn</span>
+                  <span class="ds-chip-xs selected">Hùng</span>
+                </div>
+              </div>
+
+              <div class="item-card" style="padding:10px;gap:7px">
+                <div class="row-between">
+                  <strong style="font-size:0.8rem">2. Bia &amp; nước ngọt (6 lon)</strong>
+                  <span class="money" style="font-size:0.8rem;font-weight:800">240.000 ₫</span>
+                </div>
+                <div class="row-wrap" style="gap:5px">
+                  <span class="ds-chip-xs selected">Minh</span>
+                  <span class="ds-chip-xs selected">Tuấn</span>
+                  <span class="ds-chip-xs selected">Hùng</span>
+                  <span class="ds-chip-xs">Lan</span>
+                </div>
+              </div>
+
+              <div class="item-card" style="padding:10px;gap:7px">
+                <div class="row-between">
+                  <strong style="font-size:0.8rem">3. Rau rừng &amp; mì thêm</strong>
+                  <span class="money" style="font-size:0.8rem;font-weight:800">320.000 ₫</span>
+                </div>
+                <div class="row-wrap" style="gap:5px">
+                  <span class="ds-chip-xs selected">Lan</span>
+                  <span class="ds-chip-xs selected">Ngọc</span>
+                </div>
+              </div>
+
+              <div class="row-between" style="gap:8px">
+                <div style="flex:1;padding:8px 10px;border-radius:10px;background:var(--color-purple-50);border:1px solid rgba(139,92,246,0.2);font-size:0.74rem;font-weight:700;color:var(--color-purple-600)">
+                  VAT 8% <span class="money" style="float:right">+90.000 ₫</span>
+                </div>
+                <div style="flex:1;padding:8px 10px;border-radius:10px;background:var(--color-success-50);border:1px solid rgba(16,185,129,0.2);font-size:0.74rem;font-weight:700;color:var(--color-success-600)">
+                  Giảm giá <span class="money" style="float:right">-50.000 ₫</span>
+                </div>
+              </div>
+
+              <div class="validation-pill ok" style="font-size:0.74rem;padding:7px 10px">
+                <span>✓ Khớp chính xác tổng hóa đơn</span>
+                <span class="money">1.280.000 ₫</span>
+              </div>
+            </div>
+            <div class="ds-phone-footer-sheet">
+              <div>
+                <div style="font-size:0.68rem;color:var(--text-tertiary);font-weight:600">3 món · 5 người chia</div>
+                <strong class="money" style="font-size:0.96rem">Minh chịu 250.000 ₫</strong>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" style="height:38px;padding:0 16px">Lưu hóa đơn</button>
+              <span class="ds-home-indicator"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SECTION 6 — DESKTOP ARTBOARD (1200px wide)
+         ====================================================================== -->
+    <section class="ds-section" id="desktop-frame">
+      <div class="ds-section-head">
+        <div>
+          <span class="ds-section-num">SECTION 06 · DESKTOP ARTBOARD</span>
+          <h2>Desktop Artboard — Dashboard Split Layout</h2>
+          <p>Khung chuẩn Desktop <code>1200px</code> (tương ứng artboard <code>1440 × 900</code> trên Figma): Sidebar + Topbar + Bố cục 2 cột Hóa đơn / Rút gọn nợ.</p>
+        </div>
+        <span class="badge badge-warning">BillChung / Desktop · 1200px</span>
+      </div>
+
+      <div class="ds-desktop-outer">
+        <div class="ds-desktop-frame">
+          <div class="ds-browser-chrome">
+            <div class="ds-traffic-dots">
+              <i style="background:#ef4444"></i>
+              <i style="background:#f59e0b"></i>
+              <i style="background:#10b981"></i>
+            </div>
+            <div class="ds-url-bar">https://billchung.app/groups/da-lat-4n3d</div>
+            <span class="badge" style="font-size:0.64rem">Desktop · 1440×900</span>
+          </div>
+
+          <div class="ds-desk-shell">
+            <!-- Sidebar -->
+            <aside class="ds-desk-sidebar">
+              <div class="ds-desk-brand">
+                <img src="icon.svg" alt="" width="34" height="34" style="border-radius:10px" />
+                <div>
+                  <strong style="display:block;font-size:0.95rem;line-height:1.1">BillChung</strong>
+                  <span style="font-size:0.68rem;color:var(--text-tertiary)">Chia bill thông minh</span>
+                </div>
+              </div>
+
+              <div class="stack-sm" style="gap:3px">
+                <div class="nav-item" style="padding:8px 10px;font-size:0.82rem"><span class="nav-icon">🏠</span>Tổng quan</div>
+                <div class="nav-item" style="padding:8px 10px;font-size:0.82rem"><span class="nav-icon">📊</span>Báo cáo tháng</div>
+                <div class="nav-item" style="padding:8px 10px;font-size:0.82rem"><span class="nav-icon">🕒</span>Lịch sử giao dịch</div>
+              </div>
+
+              <div class="nav-section-label" style="padding-top:6px">
+                <span>Nhóm của bạn</span>
+                <span style="color:var(--color-primary-600);font-weight:800">+</span>
+              </div>
+
+              <div class="stack-sm" style="gap:3px;flex:1">
+                <div class="nav-item active" style="padding:8px 10px;font-size:0.82rem">
+                  <span class="group-dot" style="background:var(--color-primary-100);width:24px;height:24px;font-size:0.8rem">🏔️</span>
+                  Đà Lạt 4N3Đ
+                  <span class="nav-meta pos money">+860k</span>
+                </div>
+                <div class="nav-item" style="padding:8px 10px;font-size:0.82rem">
+                  <span class="group-dot" style="background:var(--color-warning-100);width:24px;height:24px;font-size:0.8rem">🍜</span>
+                  Ăn trưa VP
+                  <span class="nav-meta neg money">-120k</span>
+                </div>
+                <div class="nav-item" style="padding:8px 10px;font-size:0.82rem">
+                  <span class="group-dot" style="background:var(--color-purple-50);width:24px;height:24px;font-size:0.8rem">🏠</span>
+                  Phòng trọ Q3
+                  <span class="nav-meta pos money">+500k</span>
+                </div>
+              </div>
+
+              <div class="whoami-box">
+                <span class="avatar avatar-sm" style="background:#0f766e">M</span>
+                <div style="flex:1;min-width:0">
+                  <label>Đang xem với tư cách</label>
+                  <div style="font-size:0.8rem;font-weight:700">Minh Nguyễn</div>
+                </div>
+              </div>
+            </aside>
+
+            <!-- Main Desktop Area -->
+            <div class="ds-desk-main">
+              <div class="ds-desk-topbar">
+                <div>
+                  <strong style="font-size:1.05rem;letter-spacing:-0.02em;display:block;line-height:1.2">Đà Lạt 4N3Đ 🏔️</strong>
+                  <span style="font-size:0.73rem;color:var(--text-tertiary)">5 thành viên · 12 hóa đơn · Ngân sách 15.000.000 ₫</span>
+                </div>
+                <div class="row">
+                  <button type="button" class="btn btn-secondary btn-sm">Xuất CSV</button>
+                  <button type="button" class="btn btn-soft btn-sm">Rút gọn nợ</button>
+                  <button type="button" class="btn btn-primary btn-sm">+ Thêm hóa đơn</button>
+                </div>
+              </div>
+
+              <div class="ds-desk-content">
+                <!-- Top KPI Row -->
+                <div class="ds-desk-top-row">
+                  <div class="hero-banner">
+                    <div class="hero-top">
+                      <div>
+                        <div class="hero-label">Tổng chi tiêu nhóm</div>
+                        <div class="hero-amount money">10.850.000 ₫</div>
+                      </div>
+                      <span style="padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.18);font-size:0.72rem;font-weight:700">72% ngân sách</span>
+                    </div>
+                    <div style="height:6px;border-radius:999px;background:rgba(255,255,255,0.22);margin-top:14px;overflow:hidden;position:relative;z-index:1">
+                      <div style="width:72%;height:100%;border-radius:999px;background:#fef08a"></div>
+                    </div>
+                  </div>
+                  <div class="stat-card" style="justify-content:center">
+                    <div class="stat-label">Vị thế ròng của Minh</div>
+                    <div class="stat-value money text-pos">+860.000 ₫</div>
+                    <div class="stat-foot">Bạn đang ứng nhiều nhất nhóm</div>
+                  </div>
+                  <div class="stat-card" style="justify-content:center">
+                    <div class="stat-label">Đã tối ưu thanh toán</div>
+                    <div class="stat-value money">5 → 2 lượt</div>
+                    <div class="stat-foot">Giảm 60% giao dịch chuyển khoản</div>
+                  </div>
+                </div>
+
+                <!-- Main Split Grid -->
+                <div class="ds-desk-split">
+                  <!-- Left Column: Recent Expenses + Donut Chart -->
+                  <div class="stack">
+                    <div class="card" style="padding:18px">
+                      <div class="card-header" style="margin-bottom:12px">
+                        <div>
+                          <h3 class="card-title">Hóa đơn gần đây</h3>
+                          <p class="card-subtitle">Đã lọc: Tất cả danh mục (12)</p>
+                        </div>
+                        <div class="segmented" style="padding:2px">
+                          <button type="button" class="active" style="padding:4px 9px;font-size:0.72rem">Mới nhất</button>
+                          <button type="button" style="padding:4px 9px;font-size:0.72rem">Lớn nhất</button>
+                        </div>
+                      </div>
+                      <div class="expense-list">
+                        <div class="expense-item" style="padding:11px 13px">
+                          <div class="expense-cat-icon" style="width:36px;height:36px;background:var(--color-warning-50)">🍲</div>
+                          <div class="expense-body">
+                            <div class="expense-title" style="font-size:0.86rem">Lẩu bò Ba Toa <span class="badge badge-primary">Theo món</span> <span class="badge badge-info">Đa người trả</span></div>
+                            <div class="expense-meta"><span>Hôm nay · Minh &amp; Lan trả · 5 người</span></div>
+                          </div>
+                          <div class="expense-right">
+                            <div class="expense-amount money" style="font-size:0.9rem">1.280.000 ₫</div>
+                            <div class="expense-impact text-pos money">+340.000 ₫</div>
+                          </div>
+                        </div>
+                        <div class="expense-item" style="padding:11px 13px">
+                          <div class="expense-cat-icon" style="width:36px;height:36px;background:var(--color-info-50)">☕</div>
+                          <div class="expense-body">
+                            <div class="expense-title" style="font-size:0.86rem">Cà phê Tùng</div>
+                            <div class="expense-meta"><span>Hôm nay · 3 người trả · Chia đều</span></div>
+                          </div>
+                          <div class="expense-right">
+                            <div class="expense-amount money" style="font-size:0.9rem">420.000 ₫</div>
+                            <div class="expense-impact text-neg money">-84.000 ₫</div>
+                          </div>
+                        </div>
+                        <div class="expense-item" style="padding:11px 13px">
+                          <div class="expense-cat-icon" style="width:36px;height:36px;background:var(--color-purple-50)">🏡</div>
+                          <div class="expense-body">
+                            <div class="expense-title" style="font-size:0.86rem">Homestay Pine Hill</div>
+                            <div class="expense-meta"><span>17/04 · Tuấn ứng · Chia đều 5 người</span></div>
+                          </div>
+                          <div class="expense-right">
+                            <div class="expense-amount money" style="font-size:0.9rem">3.500.000 ₫</div>
+                            <div class="expense-impact text-neg money">-700.000 ₫</div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="card" style="padding:18px">
+                      <div class="card-header" style="margin-bottom:10px">
+                        <h3 class="card-title">Tỷ trọng theo danh mục</h3>
+                        <span class="badge">SVG Chart</span>
+                      </div>
+                      <div class="chart-wrap">
+                        <svg width="110" height="110" viewBox="0 0 36 36" aria-label="Biểu đồ tỷ trọng chi tiêu">
+                          <circle cx="18" cy="18" r="14" fill="none" stroke="var(--bg-surface-hover)" stroke-width="5" />
+                          <circle cx="18" cy="18" r="14" fill="none" stroke="#0d9488" stroke-width="5" stroke-dasharray="40 100" stroke-dashoffset="25" />
+                          <circle cx="18" cy="18" r="14" fill="none" stroke="#8b5cf6" stroke-width="5" stroke-dasharray="28 100" stroke-dashoffset="-15" />
+                          <circle cx="18" cy="18" r="14" fill="none" stroke="#f59e0b" stroke-width="5" stroke-dasharray="20 100" stroke-dashoffset="-43" />
+                          <text x="18" y="19.5" text-anchor="middle" font-size="6.2" font-weight="800" fill="var(--text-primary)">10,8tr</text>
+                        </svg>
+                        <div class="chart-legend">
+                          <div class="legend-item"><span class="row" style="gap:7px"><span class="legend-dot" style="background:#0d9488"></span>Lưu trú</span><strong class="money">45% · 4,88tr</strong></div>
+                          <div class="legend-item"><span class="row" style="gap:7px"><span class="legend-dot" style="background:#8b5cf6"></span>Ăn uống</span><strong class="money">32% · 3,47tr</strong></div>
+                          <div class="legend-item"><span class="row" style="gap:7px"><span class="legend-dot" style="background:#f59e0b"></span>Di chuyển &amp; Vé</span><strong class="money">23% · 2,50tr</strong></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Right Column: Debt Summary + Balances -->
+                  <div class="stack">
+                    <div class="card" style="padding:18px">
+                      <div class="card-header" style="margin-bottom:12px">
+                        <div>
+                          <h3 class="card-title">Lộ trình rút gọn nợ</h3>
+                          <p class="card-subtitle">Chỉ cần 2 lệnh chuyển khoản</p>
+                        </div>
+                        <span class="badge badge-success">5 → 2</span>
+                      </div>
+                      <div class="stack-sm">
+                        <div class="debt-card highlight" style="padding:12px 14px">
+                          <div class="debt-flow" style="min-width:0">
+                            <span class="avatar avatar-sm" style="background:#d97706">T</span>
+                            <strong style="font-size:0.84rem">Tuấn</strong>
+                            <span class="debt-arrow">→</span>
+                            <span class="avatar avatar-sm" style="background:#0f766e">M</span>
+                            <strong style="font-size:0.84rem">Minh</strong>
+                          </div>
+                          <div class="row" style="gap:8px">
+                            <strong class="debt-amount money" style="font-size:0.96rem">680.000 ₫</strong>
+                            <button type="button" class="btn btn-primary btn-xs">VietQR</button>
+                          </div>
+                        </div>
+                        <div class="debt-card" style="padding:12px 14px">
+                          <div class="debt-flow" style="min-width:0">
+                            <span class="avatar avatar-sm" style="background:#7c3aed">H</span>
+                            <strong style="font-size:0.84rem">Hùng</strong>
+                            <span class="debt-arrow">→</span>
+                            <span class="avatar avatar-sm" style="background:#2563eb">L</span>
+                            <strong style="font-size:0.84rem">Lan</strong>
+                          </div>
+                          <div class="row" style="gap:8px">
+                            <strong class="money" style="font-size:0.96rem;color:var(--text-primary)">320.000 ₫</strong>
+                            <span class="badge badge-success">Đã trả</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="card" style="padding:18px">
+                      <div class="card-header" style="margin-bottom:6px">
+                        <h3 class="card-title">Bảng cân đối thành viên</h3>
+                        <span class="badge">5 người</span>
+                      </div>
+                      <div class="balance-row" style="grid-template-columns:100px 1fr 90px;padding:9px 0">
+                        <div class="row" style="gap:6px"><span class="avatar avatar-sm" style="background:#0f766e">M</span><span style="font-size:0.8rem;font-weight:700">Minh</span></div>
+                        <div class="balance-bar-track"><div class="balance-bar-center"></div><div class="balance-bar-seg pos" style="width:44%"></div></div>
+                        <strong class="money text-pos" style="font-size:0.78rem;text-align:right">+860k</strong>
+                      </div>
+                      <div class="balance-row" style="grid-template-columns:100px 1fr 90px;padding:9px 0">
+                        <div class="row" style="gap:6px"><span class="avatar avatar-sm" style="background:#2563eb">L</span><span style="font-size:0.8rem;font-weight:700">Lan</span></div>
+                        <div class="balance-bar-track"><div class="balance-bar-center"></div><div class="balance-bar-seg pos" style="width:18%"></div></div>
+                        <strong class="money text-pos" style="font-size:0.78rem;text-align:right">+320k</strong>
+                      </div>
+                      <div class="balance-row" style="grid-template-columns:100px 1fr 90px;padding:9px 0">
+                        <div class="row" style="gap:6px"><span class="avatar avatar-sm" style="background:#d97706">T</span><span style="font-size:0.8rem;font-weight:700">Tuấn</span></div>
+                        <div class="balance-bar-track"><div class="balance-bar-center"></div><div class="balance-bar-seg neg" style="width:36%"></div></div>
+                        <strong class="money text-neg" style="font-size:0.78rem;text-align:right">-680k</strong>
+                      </div>
+                      <div class="balance-row" style="grid-template-columns:100px 1fr 90px;padding:9px 0">
+                        <div class="row" style="gap:6px"><span class="avatar avatar-sm" style="background:#7c3aed">H</span><span style="font-size:0.8rem;font-weight:700">Hùng</span></div>
+                        <div class="balance-bar-track"><div class="balance-bar-center"></div><div class="balance-bar-seg neg" style="width:20%"></div></div>
+                        <strong class="money text-neg" style="font-size:0.78rem;text-align:right">-320k</strong>
+                      </div>
+                      <div class="balance-row" style="grid-template-columns:100px 1fr 90px;padding:9px 0">
+                        <div class="row" style="gap:6px"><span class="avatar avatar-sm" style="background:#db2777">N</span><span style="font-size:0.8rem;font-weight:700">Ngọc</span></div>
+                        <div class="balance-bar-track"><div class="balance-bar-center"></div><div class="balance-bar-seg neg" style="width:12%"></div></div>
+                        <strong class="money text-neg" style="font-size:0.78rem;text-align:right">-180k</strong>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="ds-footer">
+      <div><strong>BillChung Design System</strong> · Đồng bộ trực tiếp với <code>css/tokens.css</code> &amp; <code>css/styles.css</code></div>
+      <div>Artboards: Mobile 390×844 · Desktop 1440×900 (scaled 1200px) · Grid 4px / 8pt</div>
+    </footer>
+  </main>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const PRIMARY_SCALE = [
+        { name: "Primary 50", varName: "--color-primary-50", fallback: "#f0fdfa" },
+        { name: "Primary 100", varName: "--color-primary-100", fallback: "#ccfbf1" },
+        { name: "Primary 200", varName: "--color-primary-200", fallback: "#99f6e4" },
+        { name: "Primary 300", varName: "--color-primary-300", fallback: "#5eead4" },
+        { name: "Primary 400", varName: "--color-primary-400", fallback: "#2dd4bf" },
+        { name: "Primary 500", varName: "--color-primary-500", fallback: "#14b8a6" },
+        { name: "Primary 600", varName: "--color-primary-600", fallback: "#0d9488" },
+        { name: "Primary 700", varName: "--color-primary-700", fallback: "#0f766e" },
+        { name: "Primary 800", varName: "--color-primary-800", fallback: "#115e59" },
+        { name: "Primary 900", varName: "--color-primary-900", fallback: "#134e4a" }
+      ];
+
+      const SEMANTIC_GROUPS = [
+        {
+          title: "Success", dot: "#10b981",
+          steps: [
+            { step: "50", varName: "--color-success-50", hex: "#ecfdf5", darkText: true },
+            { step: "100", varName: "--color-success-100", hex: "#d1fae5", darkText: true },
+            { step: "500", varName: "--color-success-500", hex: "#10b981", darkText: false },
+            { step: "600", varName: "--color-success-600", hex: "#059669", darkText: false },
+            { step: "700", varName: "--color-success-700", hex: "#047857", darkText: false }
+          ]
+        },
+        {
+          title: "Danger", dot: "#ef4444",
+          steps: [
+            { step: "50", varName: "--color-danger-50", hex: "#fef2f2", darkText: true },
+            { step: "100", varName: "--color-danger-100", hex: "#fee2e2", darkText: true },
+            { step: "500", varName: "--color-danger-500", hex: "#ef4444", darkText: false },
+            { step: "600", varName: "--color-danger-600", hex: "#dc2626", darkText: false },
+            { step: "700", varName: "--color-danger-700", hex: "#b91c1c", darkText: false }
+          ]
+        },
+        {
+          title: "Warning", dot: "#f59e0b",
+          steps: [
+            { step: "50", varName: "--color-warning-50", hex: "#fffbeb", darkText: true },
+            { step: "100", varName: "--color-warning-100", hex: "#fef3c7", darkText: true },
+            { step: "500", varName: "--color-warning-500", hex: "#f59e0b", darkText: false },
+            { step: "600", varName: "--color-warning-600", hex: "#d97706", darkText: false },
+            { step: "700", varName: "--color-warning-700", hex: "#b45309", darkText: false }
+          ]
+        },
+        {
+          title: "Info", dot: "#3b82f6",
+          steps: [
+            { step: "50", varName: "--color-info-50", hex: "#eff6ff", darkText: true },
+            { step: "100", varName: "--color-info-100", hex: "#dbeafe", darkText: true },
+            { step: "500", varName: "--color-info-500", hex: "#3b82f6", darkText: false },
+            { step: "600", varName: "--color-info-600", hex: "#2563eb", darkText: false }
+          ]
+        },
+        {
+          title: "Purple", dot: "#8b5cf6",
+          steps: [
+            { step: "50", varName: "--color-purple-50", hex: "#f5f3ff", darkText: true },
+            { step: "500", varName: "--color-purple-500", hex: "#8b5cf6", darkText: false },
+            { step: "600", varName: "--color-purple-600", hex: "#7c3aed", darkText: false }
+          ]
+        }
+      ];
+
+      const SURFACE_TOKENS = [
+        { name: "App Background", varName: "--bg-app", checker: false },
+        { name: "Surface Card", varName: "--bg-surface", checker: false },
+        { name: "Surface Muted", varName: "--bg-surface-muted", checker: false },
+        { name: "Surface Hover", varName: "--bg-surface-hover", checker: false },
+        { name: "Glass Topbar", varName: "--bg-glass", checker: true },
+        { name: "Modal Overlay", varName: "--bg-overlay", checker: true },
+        { name: "Border Subtle", varName: "--border-subtle", checker: false },
+        { name: "Border Default", varName: "--border-default", checker: false },
+        { name: "Border Strong", varName: "--border-strong", checker: false },
+        { name: "Text Primary", varName: "--text-primary", checker: false },
+        { name: "Text Secondary", varName: "--text-secondary", checker: false },
+        { name: "Text Tertiary", varName: "--text-tertiary", checker: false },
+        { name: "Text Muted", varName: "--text-muted", checker: false },
+        { name: "Text Inverse", varName: "--text-inverse", checker: false }
+      ];
+
+      function getTokenValue(varName) {
+        return getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+      }
+
+      function showToast(msg) {
+        const container = document.getElementById("toastContainer");
+        const el = document.createElement("div");
+        el.className = "toast";
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          el.style.transform = "translateY(8px)";
+          el.style.transition = "all 180ms ease";
+          setTimeout(() => el.remove(), 190);
+        }, 1800);
+      }
+
+      function copyText(value, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(value).then(
+            () => showToast(`✓ Đã sao chép ${label || value}`),
+            () => fallbackCopy(value, label)
+          );
+        } else {
+          fallbackCopy(value, label);
+        }
+      }
+
+      function fallbackCopy(value, label) {
+        const ta = document.createElement("textarea");
+        ta.value = value;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          showToast(`✓ Đã sao chép ${label || value}`);
+        } catch {
+          showToast(`Mã: ${value}`);
+        }
+        ta.remove();
+      }
+
+      function renderSwatches() {
+        const primaryRoot = document.getElementById("primarySwatches");
+        primaryRoot.innerHTML = PRIMARY_SCALE.map((t) => {
+          const val = getTokenValue(t.varName) || t.fallback;
+          const isAlpha = val.startsWith("rgba");
+          return `
+            <button type="button" class="ds-swatch" data-copy="${val}" data-copy-label="${t.name} (${val})">
+              <div class="ds-swatch-color ${isAlpha ? "checker" : ""}">
+                <div class="ds-swatch-fill" style="background:var(${t.varName})"></div>
+                <span class="ds-swatch-copy-hint">Copy</span>
+              </div>
+              <div class="ds-swatch-info">
+                <span class="ds-swatch-name">${t.name}</span>
+                <span class="ds-swatch-var">${t.varName}</span>
+                <span class="ds-swatch-hex">${val}</span>
+              </div>
+            </button>`;
+        }).join("");
+
+        const semanticRoot = document.getElementById("semanticSwatches");
+        const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+        semanticRoot.innerHTML = SEMANTIC_GROUPS.map((g) => `
+          <div>
+            <div class="ds-sem-col-title"><span class="ds-tree-dot" style="background:${g.dot}"></span>${g.title}</div>
+            <div class="ds-sem-stack">
+              ${g.steps.map((s) => {
+                const live = getTokenValue(s.varName) || s.hex;
+                const textColor = (s.darkText && !isDark) ? "#0f172a" : "#ffffff";
+                return `
+                  <button type="button" class="ds-sem-step" style="background:var(${s.varName});color:${textColor}" data-copy="${live}" data-copy-label="${g.title} ${s.step} (${live})">
+                    <span class="lbl">${s.step}</span>
+                    <span class="hex">${live}</span>
+                  </button>`;
+              }).join("")}
+            </div>
+          </div>
+        `).join("");
+
+        const surfaceRoot = document.getElementById("surfaceSwatches");
+        surfaceRoot.innerHTML = SURFACE_TOKENS.map((t) => {
+          const val = getTokenValue(t.varName);
+          return `
+            <button type="button" class="ds-swatch" data-copy="${val}" data-copy-label="${t.name} (${val})">
+              <div class="ds-swatch-color ${t.checker ? "checker" : ""}">
+                <div class="ds-swatch-fill" style="background:var(${t.varName})"></div>
+                <span class="ds-swatch-copy-hint">Copy</span>
+              </div>
+              <div class="ds-swatch-info">
+                <span class="ds-swatch-name">${t.name}</span>
+                <span class="ds-swatch-var">${t.varName}</span>
+                <span class="ds-swatch-hex">${val}</span>
+              </div>
+            </button>`;
+        }).join("");
+
+        document.getElementById("activeThemeBadge").textContent =
+          isDark ? "Đang hiển thị: Dark Mode" : "Đang hiển thị: Light Mode";
+      }
+
+      // Click handler for copy buttons & swatches
+      document.addEventListener("click", (e) => {
+        const copyEl = e.target.closest("[data-copy]");
+        if (copyEl) {
+          copyText(copyEl.getAttribute("data-copy"), copyEl.getAttribute("data-copy-label"));
+          return;
+        }
+        const chip = e.target.closest("#demoChips .chip-toggle");
+        if (chip) {
+          chip.classList.toggle("selected");
+          return;
+        }
+        const groupBtn = e.target.closest("[data-interactive-group] button");
+        if (groupBtn) {
+          const group = groupBtn.closest("[data-interactive-group]");
+          group.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+          groupBtn.classList.add("active");
+        }
+      });
+
+      // Theme toggle (persisted)
+      const themeToggle = document.getElementById("themeToggle");
+      const themeIcon = document.getElementById("themeIcon");
+      const themeLabel = document.getElementById("themeLabel");
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        const isDark = theme === "dark";
+        themeIcon.innerHTML = `<use href="#${isDark ? "ic-sun" : "ic-moon"}"></use>`;
+        themeLabel.textContent = isDark ? "Light" : "Dark";
+        try { localStorage.setItem("billchung-ds-theme", theme); } catch {}
+        requestAnimationFrame(renderSwatches);
+      }
+
+      let initialTheme = "light";
+      try {
+        const saved = localStorage.getItem("billchung-ds-theme");
+        if (saved === "dark" || saved === "light") initialTheme = saved;
+      } catch {}
+
+      applyTheme(initialTheme);
+      themeToggle.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(next);
+        showToast(next === "dark" ? "🌙 Đã chuyển sang Dark Mode" : "☀️ Đã chuyển sang Light Mode");
+      });
+    })();
+  </script>
+</body>
+</html>
