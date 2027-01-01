@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="BillChung — Ứng dụng quản lý chi tiêu và chia bill hội nhóm thông minh: rút gọn công nợ chéo, chia theo món, quỹ chung và tạo mã VietQR." />
+  <meta name="theme-color" content="#0f766e" id="meta-theme-color" />
+  <title>BillChung — Chia tiền hội nhóm thông minh</title>
+
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+
+  <!-- Be Vietnam Pro (gracefully falls back to system fonts when offline) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/tokens.css?v=4" />
+  <link rel="stylesheet" href="css/styles.css?v=4" />
+  <link rel="stylesheet" href="css/print.css?v=5" />
+
+  <!-- Prevent theme flash before first paint -->
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem("billchung_state_v1");
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && (parsed.theme === "dark" || parsed.theme === "light")) {
+            document.documentElement.setAttribute("data-theme", parsed.theme);
+          }
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar (Desktop & Mobile Drawer) -->
+    <aside class="sidebar" id="sidebar" aria-label="Điều hướng chính">
+      <div class="sidebar-brand">
+        <img src="./icon.svg" alt="BillChung" class="brand-logo" />
+        <div class="brand-text">
+          <strong>BillChung</strong>
+          <span>Chia bill thông minh</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-nav"></nav>
+
+      <div class="sidebar-footer">
+        <div class="whoami-box">
+          <span aria-hidden="true" style="font-size:1.1rem;">🙋</span>
+          <div class="flex-1">
+            <label for="whoami-select">Tôi là ai?</label>
+            <select id="whoami-select" aria-label="Chọn danh tính hiện tại"></select>
+          </div>
+        </div>
+
+        <div class="sidebar-footer-links">
+          <a href="./design-system.html" title="Xem Design System">🎨 UI Kit</a>
+          <button type="button" id="theme-toggle-btn" title="Chuyển chế độ Sáng / Tối">🌙 Tối</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Mobile Sidebar Scrim -->
+    <div class="sidebar-scrim" id="sidebar-scrim" aria-hidden="true"></div>
+
+    <!-- Main Content Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="btn-icon mobile-menu-btn" id="mobile-menu-btn" aria-label="Mở menu">☰</button>
+          <div style="min-width:0;">
+            <h1 class="topbar-title" id="topbar-title">BillChung</h1>
+            <div class="topbar-subtitle" id="topbar-subtitle">Quản lý chi tiêu hội nhóm</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          <a href="mobile.html" class="btn btn-sm btn-soft hide-mobile" title="Mở giao diện Mobile App chuyên biệt">📱 Bản Mobile</a>
+          <div class="topbar-actions" id="topbar-actions"></div>
+        </div>
+      </header>
+
+      <!-- Print / PDF Export Header -->
+      <div class="print-header" id="print-header"></div>
+
+      <!-- Dynamic SPA View Container -->
+      <main class="content-container" id="app-content"></main>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="bottom-nav" id="bottom-nav" aria-label="Điều hướng di động"></nav>
+  </div>
+
+  <!-- Modals & Toasts -->
+  <div id="modal-root"></div>
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <!-- Application Scripts (strict dependency order) -->
+  <script src="js/utils.js?v=4"></script>
+  <script src="js/calc.js?v=4"></script>
+  <script src="js/store.js?v=4"></script>
+  <script src="js/charts.js?v=4"></script>
+  <script src="js/report.js?v=5"></script>
+  <script src="js/cloud.js?v=5"></script>
+  <script src="js/ui-modals.js?v=5"></script>
+  <script src="js/app.js?v=4"></script>
+</body>
+</html>
