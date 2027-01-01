@@ -1,5 +1,5 @@
 /* ==========================================================================
-   BillChung — Professional Multi-Sheet Excel (.xlsx) Export Engine
+   Bill550 — Professional Multi-Sheet Excel (.xlsx) Export Engine
    Uses ExcelJS (lazy-loaded on demand from CDN) to produce a genuinely
    formatted, audit-ready `.xlsx` workbook:
    - Sheet 1: Tổng quan & KPI + Bảng cân đối thành viên (=SUM formulas!)
@@ -200,7 +200,7 @@ window.BillExcel = (function () {
 
     const ExcelJS = await loadExcelJS();
     const wb = new ExcelJS.Workbook();
-    wb.creator = "BillChung";
+    wb.creator = "Bill550";
     wb.created = now;
     wb.modified = now;
 
@@ -223,7 +223,7 @@ window.BillExcel = (function () {
     addBanner(
       ws1,
       s1Headers.length,
-      `BILLCHUNG — BÁO CÁO QUYẾT TOÁN: ${(group.emoji ? group.emoji + " " : "") + group.name.toUpperCase()}`,
+      `BILL550 — BÁO CÁO QUYẾT TOÁN: ${(group.emoji ? group.emoji + " " : "") + group.name.toUpperCase()}`,
       `Ngày xuất: ${exportedStr}  •  ${group.members.length} thành viên  •  ${sortedExps.length} hóa đơn  •  Chế độ: ${useSimplified ? "Tối ưu gộp nợ chéo" : "Trực tiếp từng cặp"}`
     );
 

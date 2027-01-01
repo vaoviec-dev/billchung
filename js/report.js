@@ -1,5 +1,5 @@
 /* ==========================================================================
-   BillChung — Professional Print / PDF Settlement Report Engine
+   Bill550 — Professional Print / PDF Settlement Report Engine
    Generates an audit-grade tabular financial statement with:
    1. Formal Header + KPI Strip
    2. Member Balance Summary Table (with Zero-Sum Total row)
@@ -269,7 +269,7 @@ window.BillReport = (function () {
       <article class="rpt-doc">
         <header class="rpt-header">
           <div class="rpt-brand">
-            <img src="app-icon-192.png?v=16" alt="BillChung" class="rpt-logo" style="object-fit:cover;" />
+            <img src="app-icon-192.png?v=16" alt="Bill550" class="rpt-logo" style="object-fit:cover;" />
             <div>
               <div class="rpt-kicker">BÁO CÁO QUYẾT TOÁN CHI TIÊU HỘI NHÓM</div>
               <h1 class="rpt-title">${U.escapeHTML(group.emoji || "🧾")} ${U.escapeHTML(group.name)}</h1>
@@ -394,7 +394,7 @@ window.BillReport = (function () {
 
         <footer class="rpt-footer">
           <div>
-            <strong>BillChung — Chia tiền hội nhóm thông minh</strong>
+            <strong>Bill550 — Chia tiền hội nhóm thông minh</strong>
             <div>Báo cáo được đối soát bằng thuật toán Largest Remainder &amp; Minimum Cash Flow (sai số 0đ).</div>
           </div>
           <div class="rpt-sign">

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   BillChung Mobile SPA Controller (js/mobile.js)
+   Bill550 Mobile SPA Controller (js/mobile.js)
    - Syncs 100% with Desktop localStorage via BillStore ("billchung_state_v1")
    - Reuses BillModals as smooth bottom sheets (.phone-shell .modal-backdrop)
    - Thumb-zone navigation, 3-step onboarding, VietQR, Zalo reminders, Fund
@@ -345,7 +345,7 @@
     openSheet({
       title: "👤 Bạn là ai trong nhóm?",
       bodyHtml: `
-        <div class="fs-xs text-muted">BillChung dùng tên này để tô nổi khoản của bạn, chọn mặc định người trả bill và tính tổng công nợ.</div>
+        <div class="fs-xs text-muted">Bill550 dùng tên này để tô nổi khoản của bạn, chọn mặc định người trả bill và tính tổng công nợ.</div>
         ${list.length ? `
           <div class="chip-grid">
             ${list.map((p) => {
@@ -665,11 +665,11 @@
     const demoBtnLabel = state.groups.length > 0 ? "Bắt đầu dùng ngay" : "Bắt đầu trống (tự tạo nhóm)";
 
     root.innerHTML = `
-      <div class="m-onboard" role="dialog" aria-label="Hướng dẫn BillChung Mobile">
+      <div class="m-onboard" role="dialog" aria-label="Hướng dẫn Bill550 Mobile">
         <div class="row-between">
           <div class="row" style="gap:8px;">
-            <img src="app-icon-192.png?v=16" alt="BillChung" style="width:28px;height:28px;border-radius:8px;object-fit:cover;" />
-            <strong class="fs-sm">BillChung Mobile</strong>
+            <img src="app-icon-192.png?v=16" alt="Bill550" style="width:28px;height:28px;border-radius:8px;object-fit:cover;" />
+            <strong class="fs-sm">Bill550 Mobile</strong>
           </div>
           <button type="button" class="btn btn-xs btn-ghost" id="ob-skip">Bỏ qua</button>
         </div>
@@ -725,7 +725,7 @@
     if (!el) return;
     const g = getActiveGroup();
 
-    let title = "BillChung";
+    let title = "Bill550";
     let sub = "Chia bill hội nhóm siêu dễ";
     if (ui.tab === "bills") {
       title = g ? `${g.emoji || "🧾"} ${g.name}` : "Hóa đơn";
@@ -751,7 +751,7 @@
 
     el.innerHTML = `
       <div class="m-header-left">
-        <img src="app-icon-192.png?v=16" alt="BillChung" class="m-logo" style="object-fit:cover;" />
+        <img src="app-icon-192.png?v=16" alt="Bill550" class="m-logo" style="object-fit:cover;" />
         <div style="min-width:0;">
           <h1 class="m-header-title">${U.escapeHTML(title)}</h1>
           <div class="m-header-sub">${U.escapeHTML(sub)}</div>
@@ -2106,7 +2106,7 @@
       <div class="m-card" style="padding:0;overflow:hidden;">
         <button type="button" class="m-menu-item" id="m-act-onboard">
           <span class="m-menu-ico">❓</span>
-          <div class="m-menu-text flex-1"><strong>Xem lại hướng dẫn</strong><span>3 bước dùng nhanh BillChung Mobile</span></div>
+          <div class="m-menu-text flex-1"><strong>Xem lại hướng dẫn</strong><span>3 bước dùng nhanh Bill550 Mobile</span></div>
           <span class="text-muted">›</span>
         </button>
         <a href="index.html" class="m-menu-item" style="text-decoration:none;color:inherit;">
@@ -2185,7 +2185,7 @@
         try {
           const parsed = JSON.parse(String(reader.result || ""));
           if (!parsed || !Array.isArray(parsed.groups)) {
-            toast("File JSON không đúng định dạng BillChung.");
+            toast("File JSON không đúng định dạng Bill550.");
             return;
           }
           S.snapshot(state);
@@ -2919,7 +2919,7 @@
         });
       }
       lines.push(``);
-      lines.push(`Tính nhanh bằng BillChung ✨`);
+      lines.push(`Tính nhanh bằng Bill550 ✨`);
       const ok = await U.copyText(lines.join("\n"));
       toast(ok ? "Đã copy kết quả! Dán gửi Zalo ngay nhé." : "Không thể sao chép.");
     });

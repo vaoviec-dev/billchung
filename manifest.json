@@ -1,6 +1,6 @@
 {
-  "name": "BillChung — Chia tiền hội nhóm",
-  "short_name": "BillChung",
+  "name": "Bill550 — Chia tiền hội nhóm",
+  "short_name": "Bill550",
   "description": "Ứng dụng quản lý chi tiêu và chia bill hội nhóm thông minh: rút gọn nợ chéo, chia theo món, quỹ nhóm và tạo mã VietQR.",
   "start_url": "./mobile.html",
   "scope": "./",

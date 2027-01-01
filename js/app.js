@@ -1,5 +1,5 @@
 /* ==========================================================================
-   BillChung — Main SPA Controller
+   Bill550 — Main SPA Controller
    Views: Dashboard | Group (6 tabs) | Quick Split | Settings
    Offline-first, LocalStorage persistence, Undo stack, Share-link import
    ========================================================================== */
@@ -924,7 +924,7 @@ window.BillApp = (function () {
       el.innerHTML = `
         <div class="row-between">
           <div>
-            <strong style="font-size:16px;">BillChung — Báo cáo nhóm: ${U.escapeHTML(group.emoji || "")} ${U.escapeHTML(group.name)}</strong>
+            <strong style="font-size:16px;">Bill550 — Báo cáo nhóm: ${U.escapeHTML(group.emoji || "")} ${U.escapeHTML(group.name)}</strong>
             <div style="font-size:11px;color:#475569;">${U.escapeHTML(group.description || "")}</div>
           </div>
           <div style="text-align:right;font-size:11px;color:#475569;">
@@ -936,7 +936,7 @@ window.BillApp = (function () {
     } else {
       el.innerHTML = `
         <div class="row-between">
-          <strong style="font-size:16px;">BillChung — Tổng hợp chi tiêu</strong>
+          <strong style="font-size:16px;">Bill550 — Tổng hợp chi tiêu</strong>
           <span style="font-size:11px;color:#475569;">Xuất lúc: ${nowStr}</span>
         </div>
       `;
@@ -1609,7 +1609,7 @@ window.BillApp = (function () {
           <div class="card empty-state">
             <div class="empty-emoji">${hasAny ? "🔍" : "🧾"}</div>
             <h3>${hasAny ? "Không tìm thấy hóa đơn phù hợp" : "Chưa có hóa đơn nào trong nhóm"}</h3>
-            <p>${hasAny ? "Hãy thử đổi từ khóa tìm kiếm hoặc xóa bộ lọc." : "Thêm hóa đơn đầu tiên để BillChung tự động tính toán và tối ưu công nợ."}</p>
+            <p>${hasAny ? "Hãy thử đổi từ khóa tìm kiếm hoặc xóa bộ lọc." : "Thêm hóa đơn đầu tiên để Bill550 tự động tính toán và tối ưu công nợ."}</p>
             ${hasAny
               ? `<button type="button" class="btn btn-secondary" id="clear-exp-filters">✕ Xóa bộ lọc</button>`
               : `<button type="button" class="btn btn-primary" id="empty-add-exp">＋ Thêm hóa đơn đầu tiên</button>`
@@ -3083,7 +3083,7 @@ window.BillApp = (function () {
           lines.push(`• ${r.name}${q.mode === "weighted" ? ` (${r.weight} suất)` : ""}: ${U.formatVND(r.rounded)}`);
         });
         lines.push(``);
-        lines.push(`Tính nhanh bằng BillChung ✨`);
+        lines.push(`Tính nhanh bằng Bill550 ✨`);
         const ok = await U.copyText(lines.join("\n"));
         toast(ok ? "Đã copy kết quả! Dán ngay vào Zalo nhé." : "Không thể sao chép.");
       };
@@ -3261,12 +3261,12 @@ window.BillApp = (function () {
             <datalist id="whoami-suggestions">
               ${allNames.map((n) => `<option value="${U.escapeHTML(n)}"></option>`).join("")}
             </datalist>
-            <span class="form-hint">BillChung tự khớp tên này (không phân biệt dấu) với thành viên trong từng nhóm để tính số dư của riêng bạn.</span>
+            <span class="form-hint">Bill550 tự khớp tên này (không phân biệt dấu) với thành viên trong từng nhóm để tính số dư của riêng bạn.</span>
           </div>
 
           <div class="divider"></div>
           <a href="./design-system.html" class="btn btn-secondary w-full" style="justify-content:space-between;">
-            <span>🎨 Mở BillChung Design System</span>
+            <span>🎨 Mở Bill550 Design System</span>
             <span>↗</span>
           </a>
         </div>
@@ -3374,7 +3374,7 @@ window.BillApp = (function () {
         const text = await file.text();
         const parsed = JSON.parse(text);
         if (!parsed || !Array.isArray(parsed.groups)) {
-          toast("File JSON không đúng định dạng sao lưu BillChung.");
+          toast("File JSON không đúng định dạng sao lưu Bill550.");
           return;
         }
         openConfirmModal({

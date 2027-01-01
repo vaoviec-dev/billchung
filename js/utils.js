@@ -1,5 +1,5 @@
 /* ==========================================================================
-   BillChung — Utilities: Formatting, Banks, VietQR, Parser, Export/Share
+   Bill550 — Utilities: Formatting, Banks, VietQR, Parser, Export/Share
    ========================================================================== */
 
 window.BillUtils = (function () {
@@ -407,7 +407,7 @@ window.BillUtils = (function () {
       });
     }
     lines.push(``);
-    lines.push(`Tính nhanh bằng BillChung ✨`);
+    lines.push(`Tính nhanh bằng Bill550 ✨`);
     return lines.join("\n");
   }
 
