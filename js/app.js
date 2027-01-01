@@ -484,6 +484,33 @@ window.BillApp = (function () {
     });
   }
 
+  function openScanBill(targetGroup) {
+    const group = targetGroup || getActiveGroup();
+    if (!group) {
+      toast("Hãy tạo hoặc chọn một nhóm trước khi quét hóa đơn.");
+      openCreateGroup();
+      return;
+    }
+    if (!window.BillScanner) {
+      toast("Bộ quét hóa đơn chưa sẵn sàng.");
+      return;
+    }
+    window.BillScanner.openScanModal(group, (prefill) => {
+      const summary = C.computeGroupSummary(group);
+      M.openExpenseModal(group, prefill, summary, (draft) => {
+        delete draft._fromScan;
+        group.expenses.unshift(draft);
+        S.logActivity(group, "📷", `Quét bill "${draft.title}" (${U.formatVND(draft.totalVND)})`);
+        state.activeView = "group";
+        state.activeGroupId = group.id;
+        state.activeTab = "expenses";
+        persist();
+        render();
+        toast(`Đã thêm bill quét "${draft.title}" (${U.formatVND(draft.totalVND)}) ✓`);
+      }, { isNew: true });
+    });
+  }
+
   function openNewExpense(targetGroup) {
     const group = targetGroup || getActiveGroup();
     if (!group) {
@@ -798,9 +825,11 @@ window.BillApp = (function () {
     titleEl.textContent = `${group.emoji || ""} ${group.name}`;
     subEl.textContent = `${group.members.length} thành viên · ${group.expenses.length} hóa đơn${group.archived ? " · Đã chốt sổ" : ""}`;
     actionsEl.innerHTML = `
+      <button type="button" class="btn btn-sm btn-soft" id="tb-scan-bill" title="Chụp / tải ảnh hóa đơn tự động điền món">📷 Quét bill</button>
       <button type="button" class="btn btn-sm btn-secondary hide-mobile" id="tb-share">📤 Báo cáo</button>
       <button type="button" class="btn btn-sm btn-primary" id="tb-add-exp">＋ Hóa đơn</button>
     `;
+    document.getElementById("tb-scan-bill")?.addEventListener("click", () => openScanBill(group));
     document.getElementById("tb-share")?.addEventListener("click", () => {
       M.openShareModal(group, C.computeGroupSummary(group), state.debtMode === "simplified");
     });
