@@ -3409,7 +3409,7 @@ window.BillApp = (function () {
     document.getElementById("btn-reset-demo").onclick = () => {
       openConfirmModal({
         title: "Khôi phục dữ liệu mẫu?",
-        message: "Toàn bộ dữ liệu hiện tại sẽ được thay bằng 3 nhóm mẫu (Đà Lạt 3N2Đ, Hội Nhậu Thứ 6, CLB Cầu Lông Tuần).",
+        message: "Toàn bộ dữ liệu hiện tại sẽ được thay bằng 1 nhóm mẫu đơn giản (Ăn uống cuối tuần: 3 bạn, 2 hóa đơn).",
         confirmLabel: "Khôi phục mẫu",
         onConfirm: () => {
           S.snapshot(state);

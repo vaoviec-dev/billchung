@@ -580,44 +580,45 @@
   const ONBOARD_STEPS = [
     {
       emoji: "🧾",
-      badge: "Bước 1 / 3 · Nhập liệu siêu tốc",
-      title: "Ghi bill siêu nhanh",
-      desc: "Chạm chọn món gợi ý, gõ tắt kiểu Việt như 450k hay 1.5tr, bấm nhanh +50k / +100k và chọn 5 kiểu chia thông minh (đều, theo món, số tiền, %, theo suất).",
+      badge: "Bước 1 / 3 · Ví dụ đơn giản",
+      title: "Ghi nhanh ai trả bill nào",
+      desc: "VD: Nhóm 3 bạn (An, Bình, Chi) đi ăn lẩu 600k (An trả) và cà phê 150k (Bình trả). Có thể quét ảnh bill hoặc gõ tắt 600k, 150k.",
       preview: `
         <div class="card" style="padding:12px 14px;background:var(--bg-surface-muted);text-align:left;">
           <div class="row-between mb-2">
-            <strong class="fs-sm">🍲 BBQ tối &amp; Lẩu gà lá é</strong>
-            <span class="money fw-800" style="color:var(--color-primary-700);">1.650k</span>
+            <strong class="fs-sm">🍜 Ăn lẩu (An trả)</strong>
+            <span class="money fw-800" style="color:var(--color-primary-700);">600.000đ</span>
           </div>
-          <div class="row-wrap" style="gap:5px;">
-            <span class="badge badge-primary">+50k</span>
-            <span class="badge badge-primary">+100k</span>
-            <span class="badge">VAT 8% tự chia</span>
-            <span class="badge">Giảm 100k</span>
+          <div class="row-between">
+            <strong class="fs-sm">☕ Cà phê (Bình trả)</strong>
+            <span class="money fw-800" style="color:var(--color-primary-700);">150.000đ</span>
           </div>
         </div>
       `,
     },
     {
       emoji: "🧠",
-      badge: "Bước 2 / 3 · Thuật toán tối ưu",
-      title: "Tự động gộp nợ chéo",
-      desc: "Cả nhóm ứng tiền qua lại nhiều bill? BillChung tự rút gọn công nợ thông minh — từ 10 lần chuyển rối rắm còn chỉ 4 lần chuyển duy nhất, không lệch 1 đồng.",
+      badge: "Bước 2 / 3 · Tự động tính",
+      title: "Gộp nợ chéo siêu gọn",
+      desc: "Tổng 750k chia đều 3 người = 250k/người. App tự tính ai còn nợ ai, không phải cộng trừ tay.",
       preview: `
         <div class="card" style="padding:12px 14px;background:var(--bg-surface-muted);text-align:left;">
           <div class="row-between fs-sm mb-2">
-            <span class="text-muted" style="text-decoration:line-through;">10 lần chuyển chéo</span>
-            <span class="badge badge-success">→ Còn 4 giao dịch</span>
+            <span>Bình → An</span>
+            <strong class="money text-neg">100.000đ</strong>
           </div>
-          <div class="fs-xs text-muted">Cân bằng số nguyên VND chính xác tuyệt đối, có thêm tùy chọn làm tròn 1.000đ cho gọn.</div>
+          <div class="row-between fs-sm">
+            <span>Chi → An</span>
+            <strong class="money text-neg">250.000đ</strong>
+          </div>
         </div>
       `,
     },
     {
       emoji: "💸",
-      badge: "Bước 3 / 3 · Chốt sổ tinh tế",
-      title: "VietQR &amp; Nhắc Zalo tinh tế",
-      desc: "Tự tạo mã VietQR đúng số tiền + nội dung chuyển khoản. Gửi nhắc nợ 1-1 với 3 giọng điệu (vui vẻ, lịch sự, ngắn gọn) để đòi tiền không ngại mất lòng.",
+      badge: "Bước 3 / 3 · Chốt sổ nhanh",
+      title: "VietQR &amp; Nhắc Zalo",
+      desc: "Bấm VietQR để tạo mã chuyển đúng số tiền + nội dung. Khi xong bấm xác nhận, hoặc xuất báo cáo PDF/Excel.",
       preview: `
         <div class="card" style="padding:12px 14px;background:var(--bg-surface-muted);text-align:left;">
           <div class="row-wrap" style="gap:6px;margin-bottom:6px;">
@@ -625,7 +626,7 @@
             <span class="badge">🙏 Lịch sự</span>
             <span class="badge">⚡ Ngắn gọn</span>
           </div>
-          <div class="fs-xs text-muted">Quét mã VietQR là tự điền STK + số tiền + nội dung!</div>
+          <div class="fs-xs text-muted">Chuyển xong là cả nhóm về 0đ gọn gàng!</div>
         </div>
       `,
     },
@@ -858,7 +859,7 @@
       state = S.resetToDemo();
       applyTheme();
       render();
-      toast("Đã nạp lại 3 nhóm dữ liệu mẫu!");
+      toast("Đã nạp 1 nhóm mẫu đơn giản!");
     });
   }
 
@@ -2091,7 +2092,7 @@
         <input type="file" accept=".json,application/json" id="m-restore-input" style="display:none;" />
         <button type="button" class="m-menu-item" id="m-act-demo">
           <span class="m-menu-ico">🔄</span>
-          <div class="m-menu-text flex-1"><strong>Nạp lại dữ liệu mẫu</strong><span>Khôi phục 3 nhóm mẫu tiếng Việt</span></div>
+          <div class="m-menu-text flex-1"><strong>Nạp lại dữ liệu mẫu</strong><span>1 nhóm mẫu tiếng Việt (3 bạn, 2 bill)</span></div>
           <span class="text-muted">›</span>
         </button>
         <button type="button" class="m-menu-item" id="m-act-wipe">
@@ -2204,7 +2205,7 @@
     body.querySelector("#m-act-demo")?.addEventListener("click", () => {
       openConfirmSheet({
         title: "Nạp lại dữ liệu mẫu?",
-        message: "Dữ liệu hiện tại sẽ được thay thế bằng 3 nhóm mẫu (có thể bấm Hoàn tác ngay sau đó).",
+        message: "Dữ liệu hiện tại sẽ được thay thế bằng 1 nhóm mẫu đơn giản: Ăn uống cuối tuần (3 bạn, 2 bill — có thể bấm Hoàn tác ngay sau đó).",
         confirmLabel: "Nạp dữ liệu mẫu",
         onConfirm: () => {
           S.snapshot(state);
