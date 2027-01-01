@@ -815,7 +815,7 @@
       <div class="m-onboard" role="dialog" aria-label="Hướng dẫn Bill550 Mobile">
         <div class="row-between">
           <div class="row" style="gap:8px;">
-            <img src="app-icon-192.png?v=16" alt="Bill550" style="width:28px;height:28px;border-radius:8px;object-fit:cover;" />
+            <img src="app-icon-192.png?v=25" alt="Bill550" style="width:28px;height:28px;border-radius:8px;object-fit:cover;" />
             <strong class="fs-sm">Bill550 Mobile</strong>
           </div>
           <button type="button" class="btn btn-xs btn-ghost" id="ob-skip">Bỏ qua</button>
@@ -898,7 +898,7 @@
 
     el.innerHTML = `
       <div class="m-header-left">
-        <img src="app-icon-192.png?v=16" alt="Bill550" class="m-logo" style="object-fit:cover;" />
+        <img src="app-icon-192.png?v=25" alt="Bill550" class="m-logo" style="object-fit:cover;" />
         <div style="min-width:0;">
           <h1 class="m-header-title">${U.escapeHTML(title)}</h1>
           <div class="m-header-sub">${U.escapeHTML(sub)}</div>

@@ -269,7 +269,7 @@ window.BillReport = (function () {
       <article class="rpt-doc">
         <header class="rpt-header">
           <div class="rpt-brand">
-            <img src="app-icon-192.png?v=16" alt="Bill550" class="rpt-logo" style="object-fit:cover;" />
+            <img src="app-icon-192.png?v=25" alt="Bill550" class="rpt-logo" style="object-fit:cover;" />
             <div>
               <div class="rpt-kicker">BÁO CÁO QUYẾT TOÁN CHI TIÊU HỘI NHÓM</div>
               <h1 class="rpt-title">${U.escapeHTML(group.emoji || "🧾")} ${U.escapeHTML(group.name)}</h1>
