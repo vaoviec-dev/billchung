@@ -1036,7 +1036,7 @@
     const showDropdown = state.groups.length >= 2;
     return `
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;" aria-label="Thanh chọn nhóm">
-        <div class="m-group-strip" style="flex:1;min-width:0;margin-bottom:0;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-right:2px;">
+        <div class="m-group-strip" style="flex:1;min-width:0;margin-bottom:0;display:flex;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x;scrollbar-width:none;cursor:grab;padding-right:4px;">
           ${state.groups.map((g) => `
             <button type="button" class="m-gchip ${cur && g.id === cur.id ? "active" : ""}" data-select-group="${g.id}" title="Chạm 1 lần để chọn · Chạm 2 lần để đổi tên nhóm">
               <span>${U.escapeHTML(g.emoji || "🧾")}</span>
@@ -1054,9 +1054,45 @@
 
   let _lastGroupStripTap = { gid: "", at: 0 };
   function bindGroupStrip(container) {
+    const strip = container.querySelector(".m-group-strip");
+    let stripDragged = false;
+    if (strip) {
+      let down = false, startX = 0, startLeft = 0;
+      strip.addEventListener("mousedown", (e) => {
+        if (e.button !== 0) return;
+        down = true;
+        stripDragged = false;
+        startX = e.clientX;
+        startLeft = strip.scrollLeft;
+        strip.style.cursor = "grabbing";
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!down) return;
+        const dx = e.clientX - startX;
+        if (Math.abs(dx) > 5) stripDragged = true;
+        strip.scrollLeft = startLeft - dx;
+      });
+      window.addEventListener("mouseup", () => {
+        if (!down) return;
+        down = false;
+        strip.style.cursor = "grab";
+      });
+      strip.addEventListener("wheel", (e) => {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          strip.scrollLeft += e.deltaY;
+          e.preventDefault();
+        }
+      }, { passive: false });
+    }
     container.querySelectorAll("[data-select-group]").forEach((btn) => {
       const gid = btn.dataset.selectGroup;
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", (e) => {
+        if (stripDragged) {
+          stripDragged = false;
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         const now = Date.now();
         if (_lastGroupStripTap.gid === gid && now - _lastGroupStripTap.at < 360) {
           _lastGroupStripTap = { gid: "", at: 0 };
