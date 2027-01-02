@@ -66,29 +66,38 @@ window.BillScanner = (function () {
     return new Promise((resolve) => {
       const img = new Image();
       img.onload = () => {
-        const targetW = Math.min(1800, Math.max(900, img.width));
-        const scale = targetW / img.width;
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        const ctx = canvas.getContext("2d");
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        try {
+          // Cap BOTH dimensions so tall vertical phone receipts never blow WebKit canvas memory
+          const maxDim = 1500;
+          const minDim = 900;
+          const longest = Math.max(img.width, img.height) || 1;
+          let scale = 1;
+          if (longest > maxDim) scale = maxDim / longest;
+          else if (longest < minDim) scale = minDim / longest;
 
-        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const d = imgData.data;
-        // Compute rough grayscale luminance & apply mild contrast stretch
-        const contrast = 1.38;
-        const intercept = 128 * (1 - contrast);
-        for (let i = 0; i < d.length; i += 4) {
-          const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-          let v = lum * contrast + intercept;
-          v = v < 0 ? 0 : v > 255 ? 255 : v;
-          d[i] = d[i + 1] = d[i + 2] = v;
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const d = imgData.data;
+          const contrast = 1.45;
+          const intercept = 128 * (1 - contrast);
+          for (let i = 0; i < d.length; i += 4) {
+            const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            let v = lum * contrast + intercept;
+            v = v < 0 ? 0 : v > 255 ? 255 : v;
+            d[i] = d[i + 1] = d[i + 2] = v;
+          }
+          ctx.putImageData(imgData, 0, 0);
+          resolve(canvas.toDataURL("image/jpeg", 0.9));
+        } catch {
+          resolve(dataUrl);
         }
-        ctx.putImageData(imgData, 0, 0);
-        resolve(canvas.toDataURL("image/png"));
       };
       img.onerror = () => resolve(dataUrl);
       img.src = dataUrl;
@@ -183,11 +192,13 @@ window.BillScanner = (function () {
     let discountAmount = 0;
     let printedTotal = 0;
 
-    // Extract money tokens from end of a line
-    const trailingMoneyRe = /([-−]?\d[\d.,]{2,}\s*(?:đ|vnd|d|k|tr|trieu|m)?)\s*$/i;
+    // Extract money tokens from end of a line (tolerates trailing OCR symbols & space thousands)
+    const trailingMoneyRe = /([-−]?\d[\d.,\s]{1,12}\d\s*(?:đ|vnd|d|k|tr|trieu|m)?|[-−]?\d{1,3}\s*k)\s*[*#.:|,;]*$/i;
     const pctRe = /(\d{1,2}(?:[.,]\d)?)\s*%/;
 
-    for (const line of lines) {
+    for (const rawLine of lines) {
+      // Fix common OCR confusion inside numbers (e.g. 5O.000 -> 50.000)
+      const line = rawLine.replace(/(\d)[Oo](?=\d|[.,])/g, "$10").replace(/(?<=[.,])[Oo](\d)/g, "0$1");
       const norm = U.removeDiacritics(line).toLowerCase();
 
       // Pick first clean store name near top as bill title
@@ -297,15 +308,21 @@ window.BillScanner = (function () {
     if (onProgress) onProgress(18, "Đang làm nét ảnh hóa đơn...");
     const cleanUrl = await preprocessForOCR(dataUrl);
 
-    const worker = await Tesseract.createWorker("vie+eng", 1, {
-      logger: (m) => {
-        if (m.status === "recognizing text" && onProgress) {
-          onProgress(25 + Math.round((m.progress || 0) * 70), `Đang quét chữ trên hóa đơn (${Math.round((m.progress || 0) * 100)}%)...`);
-        } else if (m.status && m.status.includes("loading") && onProgress) {
-          onProgress(15 + Math.round((m.progress || 0) * 10), "Đang nạp dữ liệu ngôn ngữ tiếng Việt...");
-        }
-      },
-    });
+    const logger = (m) => {
+      if (m.status === "recognizing text" && onProgress) {
+        onProgress(25 + Math.round((m.progress || 0) * 70), `Đang quét chữ trên hóa đơn (${Math.round((m.progress || 0) * 100)}%)...`);
+      } else if (m.status && m.status.includes("loading") && onProgress) {
+        onProgress(15 + Math.round((m.progress || 0) * 10), "Đang nạp dữ liệu ngôn ngữ tiếng Việt...");
+      }
+    };
+
+    let worker;
+    try {
+      worker = await Tesseract.createWorker("vie+eng", 1, { logger });
+    } catch {
+      if (onProgress) onProgress(16, "Chuyển sang bộ đọc nhanh (eng)...");
+      worker = await Tesseract.createWorker("eng", 1, { logger });
+    }
     try {
       const { data } = await worker.recognize(cleanUrl);
       if (onProgress) onProgress(100, "Đã quét xong!");
@@ -584,11 +601,11 @@ Cảm ơn quý khách & hẹn gặp lại!`;
                 ${scanning ? `
                   <div class="card" style="padding:14px;">
                     <div class="row-between fs-xs fw-700 mb-2">
-                      <span>${U.escapeHTML(progressMsg || "Đang xử lý...")}</span>
-                      <span class="money">${progressPct}%</span>
+                      <span id="scan-prog-msg">${U.escapeHTML(progressMsg || "Đang xử lý...")}</span>
+                      <span class="money" id="scan-prog-pct">${progressPct}%</span>
                     </div>
                     <div class="budget-bar">
-                      <div class="budget-bar-fill" style="width:${progressPct}%;"></div>
+                      <div class="budget-bar-fill" id="scan-prog-bar" style="width:${progressPct}%;"></div>
                     </div>
                   </div>
                 ` : ""}
@@ -598,8 +615,10 @@ Cảm ơn quý khách & hẹn gặp lại!`;
                 ` : ""}
               ` : `
                 <!-- Step 2: Review & Quick Edit Extracted Receipt -->
-                <div class="validation-pill ok" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
-                  <span>✓ Đã tách tự động ${result.items.length} món từ hóa đơn! Kiểm tra nhanh rồi bấm Tiếp tục để chọn người trả &amp; người chia.</span>
+                <div class="validation-pill ${result.items.length > 0 && result.items.some((it) => it.amount > 0) ? "ok" : "err"}" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
+                  <span>${result.items.length > 0 && result.items.some((it) => it.amount > 0)
+                    ? `✓ Đã tách tự động ${result.items.length} món từ hóa đơn! Kiểm tra nhanh rồi bấm Tiếp tục để chọn người trả &amp; người chia.`
+                    : `⚠️ Chưa tự tách được giá tiền từ ảnh (có thể do ảnh mờ/nghiêng). Xem chữ gốc OCR bên dưới hoặc bấm <strong>＋ Thêm món</strong> để nhập nhanh!`}</span>
                   ${imageDataUrl || originalFile ? `<button type="button" class="btn btn-xs btn-soft" id="scan-save-img-btn-2">💾 Lưu ảnh bill</button>` : ""}
                 </div>
 
@@ -690,19 +709,23 @@ Cảm ơn quý khách & hẹn gặp lại!`;
         return;
       }
       errorMsg = "";
+      result = null;
+      showRaw = false;
       originalFile = file;
       savedFileName = buildScanFilename(file);
-      const savedOk = downloadScanFile(file, "", savedFileName);
       try {
         imageDataUrl = await U.compressImageFile(file, 1400, 0.85);
         render();
-        if (savedOk) {
-          window.BillApp.toast(`💾 Đã lưu ảnh ${savedFileName} về thiết bị`);
-        }
-        // Auto-start scan immediately when user captures/picks image!
-        runScan();
+        // Scan FIRST so mobile browsers never interrupt OCR with a download sheet
+        await runScan();
+        // Non-blocking auto-save to device right after scan completes
+        setTimeout(() => {
+          if (downloadScanFile(file, imageDataUrl, savedFileName)) {
+            window.BillApp.toast(`💾 Đã lưu ảnh ${savedFileName} về thiết bị`);
+          }
+        }, 250);
       } catch {
-        errorMsg = "Không đọc được ảnh này.";
+        errorMsg = "Không đọc được ảnh này. Hãy thử chụp lại hoặc chọn ảnh JPG/PNG từ thư viện.";
         render();
       }
     }
@@ -720,28 +743,24 @@ Cảm ơn quý khách & hẹn gặp lại!`;
       progressPct = 5;
       progressMsg = "Đang khởi động...";
       render();
+      const onProg = (pct, msg) => {
+        progressPct = pct;
+        progressMsg = msg;
+        const bar = document.getElementById("scan-prog-bar");
+        const lbl = document.getElementById("scan-prog-msg");
+        const num = document.getElementById("scan-prog-pct");
+        if (bar) bar.style.width = `${pct}%`;
+        if (lbl) lbl.textContent = msg;
+        if (num) num.textContent = `${pct}%`;
+      };
       try {
         const parsed = s.engine === "gemini"
-          ? await scanWithGemini(imageDataUrl, s.geminiApiKey, (pct, msg) => {
-              progressPct = pct;
-              progressMsg = msg;
-              const bar = root.querySelector(".budget-bar-fill");
-              const lbl = root.querySelector(".card .row-between span");
-              const num = root.querySelector(".card .row-between .money");
-              if (bar) bar.style.width = `${pct}%`;
-              if (lbl) lbl.textContent = msg;
-              if (num) num.textContent = `${pct}%`;
-            })
-          : await scanWithTesseract(imageDataUrl, (pct, msg) => {
-              progressPct = pct;
-              progressMsg = msg;
-              const bar = root.querySelector(".budget-bar-fill");
-              const lbl = root.querySelector(".card .row-between span");
-              const num = root.querySelector(".card .row-between .money");
-              if (bar) bar.style.width = `${pct}%`;
-              if (lbl) lbl.textContent = msg;
-              if (num) num.textContent = `${pct}%`;
-            });
+          ? await scanWithGemini(imageDataUrl, s.geminiApiKey, onProg)
+          : await scanWithTesseract(imageDataUrl, onProg);
+        if (!parsed.items || !parsed.items.length) {
+          parsed.items = [{ id: U.uid("scan_it"), name: parsed.title || "Tổng hóa đơn", amount: parsed.printedTotal || 0 }];
+          showRaw = true;
+        }
         result = parsed;
       } catch (err) {
         errorMsg = err?.message || "Quét hóa đơn thất bại. Hãy thử chụp rõ nét hơn.";
@@ -885,7 +904,8 @@ Cảm ơn quý khách & hẹn gặp lại!`;
           items: validItems,
           participants: group.members.map((m) => m.id),
           receiptImage: imageDataUrl && imageDataUrl.length <= 280_000 ? imageDataUrl : "",
-          note: "Đã tự động điền từ Scan Bill — kiểm tra người trả & người chia từng món.",
+          payers: [{ memberId: "", amount: 0 }],
+          note: "Đã tự động điền từ Scan Bill — chọn người trả & chạm tên người dùng từng món.",
           _fromScan: true,
         };
         close();
