@@ -711,6 +711,128 @@ window.BillUtils = (function () {
     throw new Error("Không tìm thấy mã QR trong ảnh này. Hãy chọn ảnh chụp mã QR rõ nét hơn.");
   }
 
+  const NOTIF_SEEN_KEY = "billchung_notified_events_v1";
+
+  function _loadSeenNotifs() {
+    try {
+      const raw = localStorage.getItem(NOTIF_SEEN_KEY);
+      if (raw) return JSON.parse(raw) || {};
+    } catch {}
+    return {};
+  }
+
+  function _saveSeenNotifs(map) {
+    try { localStorage.setItem(NOTIF_SEEN_KEY, JSON.stringify(map)); } catch {}
+  }
+
+  function promptNotificationPermission({ onGranted, onDenied } = {}) {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    if (Notification.permission !== "default") return;
+    if (document.getElementById("b550-notif-perm-overlay")) return;
+
+    const overlay = document.createElement("div");
+    overlay.id = "b550-notif-perm-overlay";
+    overlay.style.cssText = "position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,0.58);display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(3px);";
+    overlay.innerHTML = `
+      <div style="background:var(--bg-surface,#fff);color:var(--text-primary,#0f172a);border-radius:20px;max-width:350px;width:100%;padding:20px 18px;box-shadow:0 22px 55px rgba(0,0,0,0.3);text-align:center;">
+        <div style="font-size:2.6rem;line-height:1.1;margin-bottom:6px;">🔔</div>
+        <h3 style="margin:0 0 8px;font-size:1.1rem;font-weight:900;">Cho phép thông báo Bill550</h3>
+        <div class="fs-sm text-muted" style="line-height:1.5;margin-bottom:16px;">Nhận thông báo ngay khi có thành viên <strong>báo đã trả nợ</strong> hoặc khi chủ nợ <strong>xác nhận đã nhận tiền</strong> trong nhóm của bạn.</div>
+        <div class="row" style="gap:8px;">
+          <button type="button" class="btn btn-secondary flex-1" id="b550-notif-later">Để sau</button>
+          <button type="button" class="btn btn-primary flex-1" id="b550-notif-allow">🔔 Cho phép</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    const close = () => overlay.remove();
+    overlay.querySelector("#b550-notif-later")?.addEventListener("click", () => {
+      close();
+      if (onDenied) onDenied();
+    });
+    overlay.querySelector("#b550-notif-allow")?.addEventListener("click", async () => {
+      close();
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm === "granted") {
+          try {
+            new Notification("Bill550 đã bật thông báo ✓", {
+              body: "Bạn sẽ nhận cảnh báo ngay khi có giao dịch trả nợ / xác nhận mới.",
+              icon: "./app-icon-192.png?v=25",
+              tag: "bill550-welcome",
+            });
+          } catch {}
+          if (onGranted) onGranted();
+        } else if (onDenied) {
+          onDenied();
+        }
+      } catch {
+        if (onDenied) onDenied();
+      }
+    });
+  }
+
+  function fireSystemNotification(title, body, tag, onClick) {
+    if (typeof window === "undefined" || !("Notification" in window)) return false;
+    if (Notification.permission !== "granted") return false;
+    try {
+      const n = new Notification(title, {
+        body,
+        icon: "./app-icon-192.png?v=25",
+        tag: tag || `bill550-${Date.now()}`,
+      });
+      n.onclick = () => {
+        try { window.focus(); } catch {}
+        n.close();
+        if (typeof onClick === "function") onClick();
+      };
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Inspect synced/updated groups for new pending_confirm or confirmed settlement events.
+   * Deduplicates permanently via localStorage so each event notifies at most ONCE.
+   */
+  function notifyNewSettlementEvents(groups, { onEventClick, seedOnly = false } = {}) {
+    const seen = _loadSeenNotifs();
+    let changed = false;
+    (groups || []).forEach((g) => {
+      const mMap = {};
+      (g.members || []).forEach((m) => { mMap[m.id] = m; });
+      (g.settlements || []).forEach((st) => {
+        if (!st || !st.id) return;
+        const statusKey = st.status === "pending_confirm" ? "pending" : "confirmed";
+        const key = `${g.id}:${st.id}:${statusKey}`;
+        if (seen[key]) return;
+        seen[key] = Date.now();
+        changed = true;
+        if (seedOnly) return;
+        const fm = mMap[st.from]?.name || "?";
+        const tm = mMap[st.to]?.name || "?";
+        const amt = formatVND(st.amount);
+        if (statusKey === "pending") {
+          fireSystemNotification(
+            `💸 ${fm} báo đã trả nợ!`,
+            `[${g.name}] ${fm} báo đã trả ${amt} cho ${tm}. Chạm để xác nhận đã nhận tiền.`,
+            key,
+            () => { if (onEventClick) onEventClick(g.id, st.id, statusKey); }
+          );
+        } else {
+          fireSystemNotification(
+            `✅ ${tm} đã xác nhận nhận tiền!`,
+            `[${g.name}] Đã xác nhận ${fm} trả ${amt} cho ${tm} — công nợ đã được xóa.`,
+            key,
+            () => { if (onEventClick) onEventClick(g.id, st.id, statusKey); }
+          );
+        }
+      });
+    });
+    if (changed) _saveSeenNotifs(seen);
+  }
+
   return {
     CATEGORIES,
     CURRENCIES,
@@ -749,5 +871,8 @@ window.BillUtils = (function () {
     generateZaloSummary,
     generateDebtReminder,
     generateGroupDebtReminder,
+    promptNotificationPermission,
+    fireSystemNotification,
+    notifyNewSettlementEvents,
   };
 })();

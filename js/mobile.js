@@ -3720,6 +3720,15 @@
       else state.groups.unshift(remoteGroup);
       window.BillCloud.linkGroupRoom(remoteGroup.id, code);
       S.save(state);
+      U.notifyNewSettlementEvents?.(state.groups, {
+        onEventClick: (gid) => {
+          state.activeGroupId = gid;
+          ui.tab = "debts";
+          ui.subview = null;
+          render();
+          setTimeout(() => document.getElementById("m-settlements-sec")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+        },
+      });
       render();
       toast(`🔄 Đã đồng bộ mới từ phòng ${code}`);
     }, 4000);
@@ -3892,6 +3901,12 @@
 
     checkShareHash();
     checkRoomParam();
+    U.notifyNewSettlementEvents?.(state.groups, { seedOnly: true });
+    setTimeout(() => {
+      U.promptNotificationPermission?.({
+        onGranted: () => toast("🔔 Đã bật thông báo trả nợ & xác nhận tiền!"),
+      });
+    }, 650);
   }
 
   if (document.readyState === "loading") {
