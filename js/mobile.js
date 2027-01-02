@@ -3822,7 +3822,7 @@
       else state.groups.unshift(remoteGroup);
       window.BillCloud.linkGroupRoom(remoteGroup.id, code);
       S.save(state);
-      U.notifyNewSettlementEvents?.(state.groups, {
+      const evts = U.notifyNewSettlementEvents?.(state.groups, {
         onEventClick: (gid) => {
           state.activeGroupId = gid;
           ui.tab = "debts";
@@ -3830,9 +3830,10 @@
           render();
           setTimeout(() => document.getElementById("m-settlements-sec")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
         },
-      });
+      }) || [];
       render();
-      toast(`🔄 Đã đồng bộ mới từ phòng ${code}`);
+      if (evts.length) toast(`${evts[0].title} ${evts[0].body}`);
+      else toast(`🔄 Đã đồng bộ mới từ phòng ${code}`);
     }, 4000);
   }
 

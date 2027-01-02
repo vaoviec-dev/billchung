@@ -798,6 +798,7 @@ window.BillUtils = (function () {
    */
   function notifyNewSettlementEvents(groups, { onEventClick, seedOnly = false } = {}) {
     const seen = _loadSeenNotifs();
+    const events = [];
     let changed = false;
     (groups || []).forEach((g) => {
       const mMap = {};
@@ -813,24 +814,20 @@ window.BillUtils = (function () {
         const fm = mMap[st.from]?.name || "?";
         const tm = mMap[st.to]?.name || "?";
         const amt = formatVND(st.amount);
-        if (statusKey === "pending") {
-          fireSystemNotification(
-            `💸 ${fm} báo đã trả nợ!`,
-            `[${g.name}] ${fm} báo đã trả ${amt} cho ${tm}. Chạm để xác nhận đã nhận tiền.`,
-            key,
-            () => { if (onEventClick) onEventClick(g.id, st.id, statusKey); }
-          );
-        } else {
-          fireSystemNotification(
-            `✅ ${tm} đã xác nhận nhận tiền!`,
-            `[${g.name}] Đã xác nhận ${fm} trả ${amt} cho ${tm} — công nợ đã được xóa.`,
-            key,
-            () => { if (onEventClick) onEventClick(g.id, st.id, statusKey); }
-          );
-        }
+        const title = statusKey === "pending"
+          ? `💸 ${fm} báo đã trả nợ!`
+          : `✅ ${tm} đã xác nhận nhận tiền!`;
+        const body = statusKey === "pending"
+          ? `[${g.name}] ${fm} báo đã trả ${amt} cho ${tm}. Chạm để xem & xác nhận.`
+          : `[${g.name}] Đã xác nhận ${fm} trả ${amt} cho ${tm} — công nợ đã được xóa.`;
+        events.push({ groupId: g.id, settlementId: st.id, statusKey, title, body });
+        fireSystemNotification(title, body, key, () => {
+          if (onEventClick) onEventClick(g.id, st.id, statusKey);
+        });
       });
     });
     if (changed) _saveSeenNotifs(seen);
+    return events;
   }
 
   return {
