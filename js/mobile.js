@@ -4024,6 +4024,10 @@
     checkShareHash();
     checkRoomParam();
     window.BillCloud?.registerServiceWorker?.();
+    if (typeof Notification !== "undefined" && Notification.permission === "granted" && state.activeGroupId) {
+      const rCode = window.BillCloud?.getRoomCode?.(state.activeGroupId);
+      if (rCode) window.BillCloud?.subscribePushForRoom?.(rCode, state.currentUserName);
+    }
     if (location.hash === "#debts" && state.groups.length) {
       ui.tab = "debts";
       ui.subview = null;

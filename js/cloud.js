@@ -778,7 +778,8 @@ window.BillCloud = (function () {
     }
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) return null;
     try {
-      const reg = (await registerServiceWorker()) || (await navigator.serviceWorker.ready);
+      await registerServiceWorker();
+      const reg = await navigator.serviceWorker.ready;
       if (!reg || !reg.pushManager) return null;
       let sub = await reg.pushManager.getSubscription();
       if (!sub) {
@@ -793,19 +794,22 @@ window.BillCloud = (function () {
       const auth = json.keys?.auth || "";
       if (!endpoint || !p256dh || !auth) return null;
 
-      await fetch(`${cfg.supabaseUrl}/rest/v1/billchung_push_subs?on_conflict=room_code,endpoint`, {
+      const res = await fetch(`${cfg.supabaseUrl}/rest/v1/rpc/register_push_sub`, {
         method: "POST",
-        headers: headers(cfg, { Prefer: "resolution=merge-duplicates,return=minimal" }),
+        headers: headers(cfg),
         body: JSON.stringify({
-          room_code: clean,
-          endpoint,
-          p256dh,
-          auth,
-          member_name: String(memberName || "").slice(0, 60),
-          user_agent: String(navigator.userAgent || "").slice(0, 180),
-          updated_at: new Date().toISOString(),
+          p_room_code: clean,
+          p_endpoint: endpoint,
+          p_p256dh: p256dh,
+          p_auth: auth,
+          p_member_name: String(memberName || "").slice(0, 60),
+          p_user_agent: String(navigator.userAgent || "").slice(0, 180),
         }),
       });
+      if (!res.ok) {
+        console.warn("register_push_sub failed:", res.status, await res.text().catch(() => ""));
+        return null;
+      }
       return endpoint;
     } catch (err) {
       console.warn("subscribePushForRoom error:", err);
