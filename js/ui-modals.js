@@ -1439,12 +1439,16 @@ window.BillModals = (function () {
 
         ${!isEdit ? (() => {
           const contacts = window.BillStore?.loadContacts?.() || [];
+          const prefillNames = contacts.map((c) => c.name).join(", ");
           return `
           <div class="form-group">
-            <label class="form-label">Thành viên ban đầu (cách nhau bởi dấu phẩy) *</label>
-            <input class="input" id="grp-members" placeholder="VD: Trung,Tài,Ý,Sơn,Huân,Huy" value="" />
+            <div class="row-between mb-1">
+              <label class="form-label" style="margin:0;">Thành viên ban đầu (cách nhau bởi dấu phẩy) *</label>
+              ${contacts.length ? `<button type="button" class="btn btn-xs btn-ghost" id="grp-clear-members" style="padding:2px 6px;">Xóa hết</button>` : ""}
+            </div>
+            <input class="input" id="grp-members" placeholder="VD: Trung,Tài,Ý,Sơn,Huân,Huy" value="${U.escapeHTML(prefillNames)}" />
             ${contacts.length ? `
-              <div class="fs-xs text-muted mt-1">Chạm chọn nhanh từ <strong>Danh bạ quen</strong> (tự nạp sẵn STK &amp; VietQR):</div>
+              <div class="fs-xs text-muted mt-1">Đã điền sẵn từ <strong>Danh bạ quen</strong> (chạm để thêm lại nếu lỡ xóa):</div>
               <div class="row-wrap mt-1" style="gap:6px;">
                 ${contacts.map((c) => `<button type="button" class="quick-pill" data-grp-contact="${U.escapeHTML(c.name)}">${c.bankCode && c.accountNo ? "🏦 " : ""}${U.escapeHTML(c.name)}</button>`).join("")}
               </div>
@@ -1474,6 +1478,10 @@ window.BillModals = (function () {
     `;
 
     const root = mount(html);
+    document.getElementById("grp-clear-members")?.addEventListener("click", () => {
+      const inp = document.getElementById("grp-members");
+      if (inp) { inp.value = ""; inp.focus(); }
+    });
     if (isEdit) {
       setTimeout(() => {
         const nameEl = document.getElementById("grp-name");
