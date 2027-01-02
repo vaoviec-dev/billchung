@@ -976,7 +976,7 @@
         <div class="row-between" style="padding:14px 18px 10px;border-bottom:1px solid var(--border-subtle,#e2e8f0);flex-shrink:0;">
           <div>
             <div class="fw-800" style="font-size:1rem;">Danh sách nhóm (${state.groups.length})</div>
-            <div class="fs-xs text-muted">Chạm để chọn · Giữ để đổi tên nhóm</div>
+            <div class="fs-xs text-muted">Chạm 1 lần để chọn · Chạm 2 lần để đổi tên</div>
           </div>
           <div class="row" style="gap:6px;">
             <button type="button" class="btn btn-xs btn-primary" id="m-dd-add-grp" style="width:32px;height:32px;padding:0;border-radius:50%;font-size:1.1rem;justify-content:center;" title="Thêm nhóm mới">＋</button>
@@ -1008,32 +1008,18 @@
     overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
     overlay.querySelector("#m-dd-close")?.addEventListener("click", close);
     overlay.querySelector("#m-dd-add-grp")?.addEventListener("click", () => { close(); openCreateGroup(); });
+    let lastDdTap = { gid: "", at: 0 };
     overlay.querySelectorAll("[data-dd-group]").forEach((btn) => {
       const gid = btn.dataset.ddGroup;
-      let lpTimer = null;
-      let held = false;
-      const startLP = () => {
-        held = false;
-        lpTimer = setTimeout(() => {
-          held = true;
+      btn.addEventListener("click", () => {
+        const now = Date.now();
+        if (lastDdTap.gid === gid && now - lastDdTap.at < 360) {
+          lastDdTap = { gid: "", at: 0 };
           const grp = state.groups.find((x) => x.id === gid);
           if (grp) { close(); openEditGroup(grp); }
-        }, 520);
-      };
-      const cancelLP = () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } };
-      btn.addEventListener("touchstart", startLP, { passive: true });
-      btn.addEventListener("touchend", cancelLP);
-      btn.addEventListener("touchmove", cancelLP);
-      btn.addEventListener("mousedown", startLP);
-      btn.addEventListener("mouseup", cancelLP);
-      btn.addEventListener("mouseleave", cancelLP);
-      btn.addEventListener("contextmenu", (e) => {
-        e.preventDefault();
-        const grp = state.groups.find((x) => x.id === gid);
-        if (grp) { close(); openEditGroup(grp); }
-      });
-      btn.addEventListener("click", () => {
-        if (held) return;
+          return;
+        }
+        lastDdTap = { gid, at: now };
         if (state.activeGroupId !== gid) resetGroupScopedFilters();
         state.activeGroupId = gid;
         ui.expandedExpIds.clear();
@@ -1049,46 +1035,36 @@
     const cur = getActiveGroup();
     const showDropdown = state.groups.length >= 2;
     return `
-      <div class="m-group-strip" aria-label="Chọn nhóm" style="align-items:center;">
-        ${state.groups.map((g) => `
-          <button type="button" class="m-gchip ${cur && g.id === cur.id ? "active" : ""}" data-select-group="${g.id}" title="Chạm để chọn · Giữ để đổi tên nhóm">
-            <span>${U.escapeHTML(g.emoji || "🧾")}</span>
-            <span>${U.escapeHTML(g.name)}</span>
-          </button>
-        `).join("")}
-        ${showDropdown ? `<button type="button" class="m-gchip" id="m-strip-more-groups" aria-label="Xem tất cả nhóm" title="Sổ danh sách tất cả nhóm" style="padding:0;width:36px;min-width:36px;height:36px;justify-content:center;font-size:1rem;">▾</button>` : ""}
-        <button type="button" class="m-gchip" id="m-strip-add-group" aria-label="Thêm nhóm mới" title="Thêm nhóm mới" style="border-style:dashed;padding:0;width:36px;min-width:36px;height:36px;justify-content:center;font-size:1.15rem;font-weight:800;">＋</button>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;" aria-label="Thanh chọn nhóm">
+        <div class="m-group-strip" style="flex:1;min-width:0;margin-bottom:0;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-right:2px;">
+          ${state.groups.map((g) => `
+            <button type="button" class="m-gchip ${cur && g.id === cur.id ? "active" : ""}" data-select-group="${g.id}" title="Chạm 1 lần để chọn · Chạm 2 lần để đổi tên nhóm">
+              <span>${U.escapeHTML(g.emoji || "🧾")}</span>
+              <span>${U.escapeHTML(g.name)}</span>
+            </button>
+          `).join("")}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;padding-left:8px;border-left:1px solid var(--border-subtle,#e2e8f0);">
+          ${showDropdown ? `<button type="button" class="m-gchip" id="m-strip-more-groups" aria-label="Xem tất cả nhóm" title="Sổ danh sách tất cả nhóm" style="padding:0;width:36px;min-width:36px;height:36px;justify-content:center;font-size:1rem;border-radius:12px;">▾</button>` : ""}
+          <button type="button" class="m-gchip" id="m-strip-add-group" aria-label="Thêm nhóm mới" title="Thêm nhóm mới" style="padding:0;width:36px;min-width:36px;height:36px;justify-content:center;font-size:1.15rem;font-weight:800;border-radius:12px;border-color:var(--color-primary-500,#14b8a6);color:var(--color-primary-700,#0f766e);background:var(--color-primary-50,#f0fdfa);">＋</button>
+        </div>
       </div>
     `;
   }
 
+  let _lastGroupStripTap = { gid: "", at: 0 };
   function bindGroupStrip(container) {
     container.querySelectorAll("[data-select-group]").forEach((btn) => {
       const gid = btn.dataset.selectGroup;
-      let lpTimer = null;
-      let held = false;
-      const startLP = () => {
-        held = false;
-        lpTimer = setTimeout(() => {
-          held = true;
+      btn.addEventListener("click", () => {
+        const now = Date.now();
+        if (_lastGroupStripTap.gid === gid && now - _lastGroupStripTap.at < 360) {
+          _lastGroupStripTap = { gid: "", at: 0 };
           const grp = state.groups.find((x) => x.id === gid);
           if (grp) openEditGroup(grp);
-        }, 520);
-      };
-      const cancelLP = () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } };
-      btn.addEventListener("touchstart", startLP, { passive: true });
-      btn.addEventListener("touchend", cancelLP);
-      btn.addEventListener("touchmove", cancelLP);
-      btn.addEventListener("mousedown", startLP);
-      btn.addEventListener("mouseup", cancelLP);
-      btn.addEventListener("mouseleave", cancelLP);
-      btn.addEventListener("contextmenu", (e) => {
-        e.preventDefault();
-        const grp = state.groups.find((x) => x.id === gid);
-        if (grp) openEditGroup(grp);
-      });
-      btn.addEventListener("click", () => {
-        if (held) return;
+          return;
+        }
+        _lastGroupStripTap = { gid, at: now };
         if (state.activeGroupId !== gid) {
           resetGroupScopedFilters();
         }
@@ -2268,7 +2244,7 @@
                 <div class="row" style="gap:9px;min-width:0;flex:1;align-items:flex-start;">
                   ${isPending
                     ? `<span title="Chờ chủ nợ xác nhận" style="font-size:1.05rem;flex-shrink:0;margin-top:1px;">⏳</span>`
-                    : `<input type="checkbox" checked data-toggle-unpaid-st="${st.id}" title="Bỏ tích để hoàn lại công nợ (tự tính lại số tiền)" style="width:18px;height:18px;accent-color:#16a34a;cursor:pointer;flex-shrink:0;margin:2px 0 0;" />`}
+                    : `<span title="Đã xác nhận thanh toán" aria-label="Đã thanh toán" style="display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border-radius:5px;background:#16a34a;color:#fff;font-size:0.78rem;font-weight:900;flex-shrink:0;margin-top:1px;user-select:none;">✓</span>`}
                   <div style="min-width:0;flex:1;">
                     <div class="fs-sm fw-700">${U.escapeHTML(fm)} <span class="text-muted fw-600">${isPending ? "báo đã trả" : "đã trả"}</span> ${U.escapeHTML(tm)}</div>
                     <div class="fs-xs text-muted">${U.escapeHTML(U.formatDate(st.date))} · ${U.escapeHTML(st.method || "Chuyển khoản")}${st.note ? ` · ${U.escapeHTML(st.note)}` : ""}</div>

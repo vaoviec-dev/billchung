@@ -2271,7 +2271,7 @@ window.BillApp = (function () {
                 <div class="row" style="gap:9px;min-width:0;flex:1;align-items:flex-start;">
                   ${isPending
                     ? `<span title="Chờ chủ nợ xác nhận" style="font-size:1.05rem;flex-shrink:0;margin-top:1px;">⏳</span>`
-                    : `<input type="checkbox" checked data-toggle-unpaid-st="${st.id}" class="no-print" title="Bỏ tích nếu chưa trả — sẽ tự tính lại công nợ" style="width:18px;height:18px;accent-color:#16a34a;cursor:pointer;flex-shrink:0;margin:2px 0 0;" />`}
+                    : `<span title="Đã xác nhận thanh toán" aria-label="Đã thanh toán" style="display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border-radius:5px;background:#16a34a;color:#fff;font-size:0.78rem;font-weight:900;flex-shrink:0;margin-top:1px;user-select:none;">✓</span>`}
                   <div style="min-width:0;flex:1;">
                     <div class="fs-sm fw-700">
                       ${U.escapeHTML(memberMap[st.from]?.name || "?")} <span class="text-muted fw-600">${isPending ? "báo đã trả" : "đã trả"}</span> ${U.escapeHTML(memberMap[st.to]?.name || "?")}
