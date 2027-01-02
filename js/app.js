@@ -2275,8 +2275,6 @@ window.BillApp = (function () {
                 <div class="row" style="gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
                   <strong class="money ${isPending ? "text-warn" : "text-pos"} fs-sm">${U.formatVND(st.amount)}</strong>
                   ${isPending ? `<button type="button" class="btn btn-xs btn-primary no-print" data-confirm-recv-st="${st.id}">✅ Xác nhận đã nhận</button>` : ""}
-                  <button type="button" class="btn btn-xs btn-secondary no-print" data-edit-st="${st.id}" title="Sửa khoản thanh toán">✏️ Sửa</button>
-                  <button type="button" class="btn-icon no-print" style="width:28px;height:28px;" data-del-st="${st.id}" title="Xóa khoản thanh toán" aria-label="Xóa">🗑️</button>
                 </div>
               </div>
               `;

@@ -2176,8 +2176,6 @@
                 <div class="row" style="gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
                   <strong class="money ${isPending ? "text-warn" : "text-pos"} fs-sm">${U.formatVND(st.amount)}</strong>
                   ${isPending ? `<button type="button" class="btn btn-xs btn-primary" data-confirm-recv-st="${st.id}">✅ Xác nhận đã nhận</button>` : ""}
-                  <button type="button" class="btn btn-xs btn-secondary" data-edit-settle="${st.id}" title="Sửa khoản thanh toán">✏️ Sửa</button>
-                  <button type="button" class="m-icon-btn" style="width:30px;height:30px;font-size:0.78rem;" data-del-settle="${st.id}" title="Xóa & hoàn tác">↩</button>
                 </div>
               </div>
             `;
