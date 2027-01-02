@@ -185,24 +185,53 @@ window.BillScanner = (function () {
     const FEE_RE = /\b(phi phuc vu|service|tip|phu thu|phi ship|giao hang|delivery)\b/i;
     const DISC_RE = /\b(giam gia|chiet khau|khuyen mai|voucher|coupon|discount|km)\b/i;
 
+    // Matches a single Vietnamese price token (NEVER greedily merges adjacent columns!)
+    const singleMoneyRe = /[-−]?(?:\d{1,3}(?:[.,]\d{3})+|\d{4,}|\d{1,3}(?:[.,]\d{1,2})?\s*(?:k|tr|trieu|m))(?:\s*(?:đ|vnd|d))?(?=\s*[*#.:|,;]*$|\s)/gi;
+    const pctRe = /(\d{1,2}(?:[.,]\d)?)\s*%/;
+
+    function extractAllPrices(str) {
+      const cleaned = str.replace(/(?<![.,\d])(\d{1,3})\s+(\d{3})(?![.,\d])/g, "$1.$2");
+      const found = [];
+      let m;
+      singleMoneyRe.lastIndex = 0;
+      while ((m = singleMoneyRe.exec(cleaned)) !== null) {
+        const val = parseReceiptMoney(m[0].replace(/^[-−]/, ""));
+        if (val > 0) found.push({ val, index: m.index, raw: m[0] });
+      }
+      return { found, cleaned };
+    }
+
     let title = "";
     const items = [];
     let extraPercent = 0;
     let extraAmount = 0;
     let discountAmount = 0;
     let printedTotal = 0;
-
-    // Extract money tokens from end of a line (tolerates trailing OCR symbols & space thousands)
-    const trailingMoneyRe = /([-−]?\d[\d.,\s]{1,12}\d\s*(?:đ|vnd|d|k|tr|trieu|m)?|[-−]?\d{1,3}\s*k)\s*[*#.:|,;]*$/i;
-    const pctRe = /(\d{1,2}(?:[.,]\d)?)\s*%/;
+    let pendingName = "";
+    let pendingTotal = false;
 
     for (const rawLine of lines) {
-      // Fix common OCR confusion inside numbers (e.g. 5O.000 -> 50.000)
-      const line = rawLine.replace(/(\d)[Oo](?=\d|[.,])/g, "$10").replace(/(?<=[.,])[Oo](\d)/g, "0$1");
+      const line = rawLine
+        .replace(/(\d)[Oo](?=\d|[.,])/g, "$10")
+        .replace(/(?<=[.,])[Oo](\d)/g, "0$1")
+        .replace(/[*#.,:|;]+$/g, "")
+        .trim();
+      if (!line) continue;
       const norm = U.removeDiacritics(line).toLowerCase();
+      const { found: prices, cleaned } = extractAllPrices(line);
+      const lastPrice = prices.length ? prices[prices.length - 1] : null;
+      const amt = lastPrice ? lastPrice.val : 0;
 
-      // Pick first clean store name near top as bill title
-      if (!title && !NOISE_RE.test(norm) && !/\d{5,}/.test(line) && !trailingMoneyRe.test(line)) {
+      // If previous line was "Tổng cộng" with no amount, grab it from this line
+      if (pendingTotal && amt > 0) {
+        printedTotal = Math.max(printedTotal, amt);
+        pendingTotal = false;
+        pendingName = "";
+        continue;
+      }
+
+      // First clean store name near the top
+      if (!title && !NOISE_RE.test(norm) && !/\d{5,}/.test(line) && prices.length === 0) {
         const cleanTitle = line.replace(/^[\-*•#=+.\s]+|[\-*•#=+.\s]+$/g, "").trim();
         if (cleanTitle.length >= 3 && cleanTitle.length <= 60 && /[a-zA-ZÀ-ỹ]/.test(cleanTitle)) {
           title = cleanTitle;
@@ -210,72 +239,86 @@ window.BillScanner = (function () {
         }
       }
 
-      if (TENDER_RE.test(norm)) continue;
-
-      const mMoney = line.match(trailingMoneyRe);
-      const amt = mMoney ? parseReceiptMoney(mMoney[1].replace(/^[-−]/, "")) : 0;
+      if (TENDER_RE.test(norm)) { pendingName = ""; pendingTotal = false; continue; }
 
       if (VAT_RE.test(norm)) {
+        pendingName = ""; pendingTotal = false;
         const mPct = line.match(pctRe);
         if (mPct) {
           const pctVal = parseFloat(mPct[1].replace(",", ".")) || 0;
-          if (pctVal > 0 && pctVal <= 30) {
-            extraPercent = pctVal;
-            continue;
-          }
+          if (pctVal > 0 && pctVal <= 30) { extraPercent = pctVal; continue; }
         }
-        if (amt > 0) {
-          extraAmount += amt;
-          continue;
-        }
+        if (amt > 0) { extraAmount += amt; continue; }
       }
 
       if (FEE_RE.test(norm)) {
-        if (amt > 0) {
-          extraAmount += amt;
-          continue;
-        }
+        pendingName = ""; pendingTotal = false;
+        if (amt > 0) { extraAmount += amt; continue; }
       }
 
       if (DISC_RE.test(norm)) {
-        if (amt > 0) {
-          discountAmount += amt;
-          continue;
-        }
+        pendingName = ""; pendingTotal = false;
+        if (amt > 0) { discountAmount += amt; continue; }
       }
 
       if (TOTAL_RE.test(norm) && !SUBTOTAL_RE.test(norm)) {
+        pendingName = "";
         if (amt > 0) printedTotal = Math.max(printedTotal, amt);
+        else pendingTotal = true;
         continue;
       }
 
-      if (SUBTOTAL_RE.test(norm)) continue;
-      if (NOISE_RE.test(norm)) continue;
+      if (SUBTOTAL_RE.test(norm) || NOISE_RE.test(norm)) {
+        pendingName = ""; pendingTotal = false;
+        continue;
+      }
 
-      // Item line
+      // Case A: Numeric-only line carrying Qty / UnitPrice / LineTotal for previous item name
+      if (amt > 0 && !/[a-zA-ZÀ-ỹ]{2,}/.test(line.replace(/(đ|vnd|d|k|tr|trieu|m)\b/gi, "")) && pendingName) {
+        let itemName = pendingName;
+        const mQty = cleaned.slice(0, lastPrice.index).match(/\b(\d{1,3})\s*(?:[x×*]|lon|ly|chai|phan|to|dia|cai|suat)?\b/i);
+        if (mQty && Number(mQty[1]) > 1 && prices.length >= 2) {
+          itemName = `${mQty[1]}x ${itemName}`;
+        }
+        items.push({ id: U.uid("scan_it"), name: itemName.slice(0, 80), amount: amt });
+        pendingName = "";
+        continue;
+      }
+
+      // Case B: Item name + price(s) on the SAME line
       if (amt > 0) {
-        let namePart = line.slice(0, mMoney.index).trim();
-        // Remove trailing qty x unit-price columns like "2 x 45.000", "2 45.000", "10 lon 24.000"
+        let namePart = cleaned.slice(0, prices[0].index).trim();
+        let qtyHint = "";
+        // Detect trailing quantity column (e.g. "Bia Tiger  5  25.000  125.000")
+        const mTrailQty = namePart.match(/\s+(\d{1,3})\s*[x×*]?\s*$/);
+        if (mTrailQty && prices.length >= 2 && Number(mTrailQty[1]) > 1) {
+          qtyHint = `${mTrailQty[1]}x `;
+          namePart = namePart.slice(0, mTrailQty.index).trim();
+        }
         namePart = namePart
           .replace(/\s+\d+\s*[x×*]\s*[\d.,]+\s*$/i, "")
-          .replace(/\s+[\d.,]+\s*(?:đ|vnd|d)?\s*$/i, "")
           .replace(/\s+[-–—:=]+\s*$/, "")
           .replace(/^(\d+[.)]\s+)/, "")
           .trim();
 
-        // Preserve leading quantity hint cleanly (e.g. "2x Bia Tiger" -> "2x Bia Tiger")
         if (namePart.length >= 2 && /[a-zA-ZÀ-ỹ]/.test(namePart)) {
           items.push({
             id: U.uid("scan_it"),
-            name: namePart.slice(0, 80),
+            name: (qtyHint + namePart).slice(0, 80),
             amount: amt,
           });
+          pendingName = "";
+          continue;
         }
+      }
+
+      // Case C: Text-only line likely representing item name whose prices are on next line
+      if (prices.length === 0 && /[a-zA-ZÀ-ỹ]{2,}/.test(line) && !/\d{5,}/.test(line) && line.length <= 50) {
+        pendingName = line.replace(/^(\d+[.)]\s+)/, "").trim();
       }
     }
 
     const itemsSum = items.reduce((s, it) => s + it.amount, 0);
-    // Fallback: if no items detected but printedTotal found, keep 1 single item
     if (items.length === 0 && printedTotal > 0) {
       items.push({
         id: U.uid("scan_it"),
@@ -283,8 +326,6 @@ window.BillScanner = (function () {
         amount: printedTotal,
       });
     }
-
-    // If title wasn't found, derive from first item
     if (!title && items.length > 0) {
       title = items.length === 1 ? items[0].name : `Hóa đơn ${items[0].name}`;
     }
@@ -875,9 +916,9 @@ Cảm ơn quý khách & hẹn gặp lại!`;
             id: U.uid("item"),
             name: (it.name || "Món").trim(),
             amount: Math.round(Number(it.amount) || 0),
-            // Pre-select all members so user can easily uncheck anyone who didn't share a dish
+            // Line total comes from the receipt — default to divide-evenly so sum ALWAYS matches bill!
             memberIds: [],
-            perPerson: true,
+            perPerson: false,
           }));
 
         if (!validItems.length) {
