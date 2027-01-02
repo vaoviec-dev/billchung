@@ -536,6 +536,16 @@ window.BillApp = (function () {
         persist();
         render();
         toast(`Đã thêm bill quét "${draft.title}" (${U.formatVND(draft.totalVND)}) ✓`);
+        const rCode = window.BillCloud?.getRoomCode?.(group.id);
+        if (rCode) {
+          const payerNames = (draft.payers || []).map((p) => group.members.find((m) => m.id === p.memberId)?.name).filter(Boolean).join(", ") || "Thành viên";
+          window.BillCloud.sendRoomPush?.({
+            roomCode: rCode,
+            title: `🧾 Bill mới: ${draft.title}`,
+            body: `[${group.name}] ${payerNames} vừa thêm ${U.formatVND(draft.totalVND)}. Chạm để xem!`,
+            tag: `${group.id}:exp:${draft.id}`,
+          });
+        }
       }, { isNew: true });
     });
   }
@@ -558,6 +568,16 @@ window.BillApp = (function () {
       persist();
       render();
       toast(`Đã thêm "${draft.title}" (${U.formatVND(draft.totalVND)}) ✓`);
+      const rCode = window.BillCloud?.getRoomCode?.(group.id);
+      if (rCode) {
+        const payerNames = (draft.payers || []).map((p) => group.members.find((m) => m.id === p.memberId)?.name).filter(Boolean).join(", ") || "Thành viên";
+        window.BillCloud.sendRoomPush?.({
+          roomCode: rCode,
+          title: `🧾 Bill mới: ${draft.title}`,
+          body: `[${group.name}] ${payerNames} vừa thêm ${U.formatVND(draft.totalVND)}. Chạm để xem!`,
+          tag: `${group.id}:exp:${draft.id}`,
+        });
+      }
     });
   }
 

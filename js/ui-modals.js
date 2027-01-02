@@ -154,6 +154,7 @@ window.BillModals = (function () {
                 <button type="button" class="btn btn-xs btn-soft" data-act="eq-invert" title="Đảo danh sách đang chọn">Đảo chọn</button>
               ` : ""}
               <button type="button" class="btn btn-xs btn-ghost" data-act="eq-none">Bỏ chọn</button>
+              <button type="button" class="btn btn-xs btn-soft" data-act="quick-add-mem" title="Thêm thành viên mới vào nhóm">＋ Thêm TV</button>
             </div>
           </div>
           <div class="chip-grid">
@@ -227,8 +228,11 @@ window.BillModals = (function () {
               `;
             }).join("")}
           </div>
-          <div class="row-between mt-3">
-            <button type="button" class="btn btn-sm btn-secondary" data-act="add-item">＋ Thêm món</button>
+          <div class="row-between mt-3" style="gap:6px;flex-wrap:wrap;">
+            <div class="row" style="gap:6px;">
+              <button type="button" class="btn btn-sm btn-secondary" data-act="add-item">＋ Thêm món</button>
+              <button type="button" class="btn btn-sm btn-soft" data-act="quick-add-mem" title="Thêm thành viên mới vào nhóm">＋ Thêm TV</button>
+            </div>
             <span class="fs-xs text-muted money">Tổng tiền món: <strong id="items-total-label">${U.formatCurrency(C.computeItemizedBase ? C.computeItemizedBase(draft.items) : draft.items.reduce((s, it) => s + (Number(it.amount) || 0), 0), draft.currency)}</strong></span>
           </div>
           ${(() => {
@@ -374,10 +378,11 @@ window.BillModals = (function () {
       if (!multiPayerMode) {
         const p = draft.payers[0];
         return `
-          <div class="row" style="gap:8px;">
+          <div class="row" style="gap:6px;">
             <select class="select flex-1" id="exp-single-payer">
               ${memberOptions(p.memberId)}
             </select>
+            <button type="button" class="btn btn-sm btn-soft" data-act="quick-add-mem" title="Thêm thành viên mới vào nhóm" style="padding:0 10px;">＋</button>
             <button type="button" class="btn btn-sm btn-soft" data-act="enable-multipayer">Nhiều người trả</button>
           </div>
         `;
@@ -695,7 +700,61 @@ window.BillModals = (function () {
       root.querySelectorAll("[data-act]").forEach((btn) => {
         btn.onclick = () => {
           const act = btn.dataset.act;
-          if (act === "enable-multipayer") {
+          if (act === "quick-add-mem") {
+            const existingNames = new Set(members.map((m) => U.removeDiacritics(m.name).toLowerCase().trim()));
+            const availContacts = (window.BillStore?.loadContacts?.() || []).filter((c) => !existingNames.has(U.removeDiacritics(c.name).toLowerCase().trim()));
+            const ov = document.createElement("div");
+            ov.style.cssText = "position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.58);display:flex;align-items:center;justify-content:center;padding:18px;";
+            ov.innerHTML = `
+              <div style="background:var(--bg-surface,#fff);color:var(--text-primary,#0f172a);border-radius:18px;max-width:340px;width:100%;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.28);">
+                <div class="row-between mb-2">
+                  <strong style="font-size:1rem;">👤 Thêm thành viên mới</strong>
+                  <button type="button" class="btn-icon" data-qam-close style="width:28px;height:28px;">✕</button>
+                </div>
+                <input class="input" id="qam-name" placeholder="Nhập tên (VD: Minh, Lan...)" style="margin-bottom:8px;" />
+                ${availContacts.length ? `
+                  <div class="fs-xs text-muted mb-1">Hoặc chạm nhanh từ Danh bạ:</div>
+                  <div class="row-wrap mb-3" style="gap:5px;">
+                    ${availContacts.map((c) => `<button type="button" class="quick-pill" data-qam-ct="${U.escapeHTML(c.name)}">${c.bankCode && c.accountNo ? "🏦 " : ""}${U.escapeHTML(c.name)}</button>`).join("")}
+                  </div>
+                ` : ""}
+                <button type="button" class="btn btn-primary w-full" id="qam-save">＋ Thêm vào nhóm</button>
+              </div>
+            `;
+            document.body.appendChild(ov);
+            const closeOv = () => ov.remove();
+            ov.querySelector("[data-qam-close]").onclick = closeOv;
+            ov.addEventListener("click", (e) => { if (e.target === ov) closeOv(); });
+            const addName = (rawName) => {
+              const nm = String(rawName || "").trim();
+              if (!nm) { window.BillApp?.toast?.("Vui lòng nhập tên thành viên."); return; }
+              if (members.some((m) => U.removeDiacritics(m.name).toLowerCase().trim() === U.removeDiacritics(nm).toLowerCase().trim())) {
+                window.BillApp?.toast?.(`"${nm}" đã có trong nhóm rồi.`);
+                return;
+              }
+              const ct = window.BillStore?.findContactByName?.(nm);
+              const newMem = {
+                id: U.uid("m"),
+                name: ct?.name || nm,
+                color: ct?.color || U.AVATAR_COLORS[members.length % U.AVATAR_COLORS.length],
+                bankCode: ct?.bankCode || "",
+                accountNo: ct?.accountNo || "",
+                accountName: ct?.accountName || "",
+              };
+              if (ct?.avatarEmoji) newMem.avatarEmoji = ct.avatarEmoji;
+              if (ct?.avatarImage && String(ct.avatarImage).startsWith("data:image/")) newMem.avatarImage = ct.avatarImage;
+              members.push(newMem);
+              if (!draft.participants.includes(newMem.id)) draft.participants.push(newMem.id);
+              draft.splitData[newMem.id] = draft.splitType === "exact" ? 0 : 1;
+              closeOv();
+              updateDynamicAreas();
+              window.BillApp?.toast?.(`Đã thêm "${newMem.name}" vào nhóm ✓`);
+            };
+            ov.querySelector("#qam-save").onclick = () => addName(ov.querySelector("#qam-name")?.value);
+            ov.querySelectorAll("[data-qam-ct]").forEach((b) => { b.onclick = () => addName(b.dataset.qamCt); });
+            ov.querySelector("#qam-name")?.addEventListener("keydown", (e) => { if (e.key === "Enter") addName(e.target.value); });
+            setTimeout(() => ov.querySelector("#qam-name")?.focus(), 50);
+          } else if (act === "enable-multipayer") {
             multiPayerMode = true;
             const totalVND = computeDraftTotalVND();
             const first = draft.payers[0]?.memberId || members[0].id;

@@ -474,6 +474,16 @@
         ui.tab = "bills";
         ui.subview = null;
         toast("Đã thêm hóa đơn!");
+        const rCode = window.BillCloud?.getRoomCode?.(group.id);
+        if (rCode) {
+          const payerNames = (saved.payers || []).map((p) => group.members.find((m) => m.id === p.memberId)?.name).filter(Boolean).join(", ") || "Thành viên";
+          window.BillCloud.sendRoomPush?.({
+            roomCode: rCode,
+            title: `🧾 Bill mới: ${saved.title}`,
+            body: `[${group.name}] ${payerNames} vừa thêm ${U.formatVND(saved.totalVND)}. Chạm để xem!`,
+            tag: `${group.id}:exp:${saved.id}`,
+          });
+        }
       }
       persist();
       render();
@@ -1589,6 +1599,16 @@
           persist();
           render();
           toast(`Đã thêm bill quét "${saved.title}" ✓`, { onUndo: undoLastAction });
+          const rCode = window.BillCloud?.getRoomCode?.(grp.id);
+          if (rCode) {
+            const payerNames = (saved.payers || []).map((p) => grp.members.find((m) => m.id === p.memberId)?.name).filter(Boolean).join(", ") || "Thành viên";
+            window.BillCloud.sendRoomPush?.({
+              roomCode: rCode,
+              title: `🧾 Bill mới: ${saved.title}`,
+              body: `[${grp.name}] ${payerNames} vừa quét thêm ${U.formatVND(saved.totalVND)}. Chạm để xem!`,
+              tag: `${grp.id}:exp:${saved.id}`,
+            });
+          }
         }, { isNew: true });
       });
     });
