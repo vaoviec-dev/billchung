@@ -526,6 +526,7 @@
   }
 
   const TRASH_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>`;
+  const LINK_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`;
 
   function closeAllSwipes(exceptEl = null) {
     document.querySelectorAll(".m-swipe-content").forEach((el) => {
@@ -540,6 +541,7 @@
     const ACTION_W = 86;
     container.querySelectorAll(".m-swipe-wrap").forEach((wrap) => {
       const content = wrap.querySelector(".m-swipe-content");
+      const hasLeftAction = Boolean(wrap.querySelector(".m-swipe-bg-left"));
       if (!content) return;
       let startX = 0;
       let startY = 0;
@@ -549,7 +551,9 @@
       let pointerActive = false;
 
       function getBaseX() {
-        return content.dataset.swipeOpen === "1" ? -ACTION_W : 0;
+        if (content.dataset.swipeOpen === "1") return -ACTION_W;
+        if (content.dataset.swipeOpen === "-1") return ACTION_W;
+        return 0;
       }
 
       function onStart(clientX, clientY) {
@@ -579,7 +583,8 @@
         if (e && e.cancelable) e.preventDefault();
         wasDragged = true;
         const base = getBaseX();
-        const next = Math.max(-ACTION_W - 28, Math.min(0, base + dx));
+        const maxX = hasLeftAction ? ACTION_W + 28 : 0;
+        const next = Math.max(-ACTION_W - 28, Math.min(maxX, base + dx));
         curX = next;
         content.style.transform = `translateX(${next}px)`;
       }
@@ -589,9 +594,16 @@
         pointerActive = false;
         content.classList.remove("dragging");
         if (isHorizontal) {
-          const shouldOpen = curX < -ACTION_W * 0.42;
-          content.style.transform = shouldOpen ? `translateX(-${ACTION_W}px)` : "translateX(0px)";
-          content.dataset.swipeOpen = shouldOpen ? "1" : "0";
+          if (curX < -ACTION_W * 0.42) {
+            content.style.transform = `translateX(-${ACTION_W}px)`;
+            content.dataset.swipeOpen = "1";
+          } else if (hasLeftAction && curX > ACTION_W * 0.42) {
+            content.style.transform = `translateX(${ACTION_W}px)`;
+            content.dataset.swipeOpen = "-1";
+          } else {
+            content.style.transform = "translateX(0px)";
+            content.dataset.swipeOpen = "0";
+          }
           content.dataset.justSwiped = "1";
           setTimeout(() => { delete content.dataset.justSwiped; }, 260);
         }
@@ -631,7 +643,7 @@
           e.preventDefault();
           return;
         }
-        if (content.dataset.swipeOpen === "1" && !e.target.closest("[data-swipe-del-exp], [data-swipe-del-group]")) {
+        if ((content.dataset.swipeOpen === "1" || content.dataset.swipeOpen === "-1") && !e.target.closest("[data-swipe-del-exp], [data-swipe-del-group], [data-swipe-link-group]")) {
           e.stopPropagation();
           e.preventDefault();
           content.style.transform = "translateX(0px)";
@@ -905,14 +917,12 @@
         </div>
       </div>
       <div class="m-header-actions">
-        <button type="button" class="m-icon-btn" id="m-help-btn" title="Xem lại hướng dẫn" aria-label="Hướng dẫn">?</button>
         <button type="button" class="m-user-pill" id="m-user-btn" title="Đổi người đang xem">
           ${state.currentUserName ? `Tôi: ${U.escapeHTML(state.currentUserName)} ▾` : "Chọn tên ▾"}
         </button>
       </div>
     `;
 
-    el.querySelector("#m-help-btn")?.addEventListener("click", () => openOnboarding(0));
     el.querySelector("#m-user-btn")?.addEventListener("click", openUserPickerSheet);
   }
 
@@ -1056,6 +1066,12 @@
               : `<span class="badge">Đã xong ✓</span>`;
           return `
             <div class="m-swipe-wrap group-swipe">
+              <div class="m-swipe-bg-left">
+                <button type="button" class="m-swipe-link-btn" data-swipe-link-group="${g.id}" aria-label="Copy link chia sẻ nhóm ${U.escapeHTML(g.name)}">
+                  ${LINK_SVG}
+                  <span>Link</span>
+                </button>
+              </div>
               <div class="m-swipe-bg">
                 <button type="button" class="m-swipe-del-btn" data-swipe-del-group="${g.id}" aria-label="Xóa nhóm ${U.escapeHTML(g.name)}">
                   ${TRASH_SVG}
@@ -1102,6 +1118,35 @@
 
   function bindHomeGroupListEvents(container, groupStats, activeGroup) {
     bindSwipeActions(container);
+    container.querySelectorAll("[data-swipe-link-group]").forEach((btn) => {
+      btn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const grp = state.groups.find((x) => x.id === btn.dataset.swipeLinkGroup);
+        if (!grp) return;
+        closeAllSwipes();
+        try {
+          if (window.BillCloud && window.BillCloud.isConfigured()) {
+            let code = window.BillCloud.getRoomCode(grp.id);
+            if (!code) {
+              const pushed = await window.BillCloud.pushGroup(grp, {
+                summary: `Tạo link chia sẻ "${grp.name}"`,
+                updatedBy: state.currentUserName || "Thành viên",
+              });
+              code = pushed.roomCode;
+              startLiveSync(code);
+            }
+            const shareUrl = window.BillCloud.buildRoomShareUrl(code);
+            const ok = await U.copyText(shareUrl);
+            toast(ok ? `🔗 Đã copy link phòng ${code} — gửi cho bạn bè ngay!` : `Link: ${shareUrl}`);
+            return;
+          }
+        } catch (err) {
+          toast("Không tạo được link Cloud: " + (err?.message || ""));
+          return;
+        }
+        toast("Chưa kết nối Cloud để tạo link chia sẻ.");
+      });
+    });
     container.querySelectorAll("[data-swipe-del-group]").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -1260,9 +1305,9 @@
           <span class="q-ico" style="background:var(--color-success-50);width:34px;height:34px;">📷</span>
           <span style="font-size:0.7rem;">Quét bill</span>
         </button>
-        <button type="button" class="m-quick-btn" id="m-q-quick-split" style="padding:11px 4px;">
-          <span class="q-ico" style="background:var(--color-warning-50);width:34px;height:34px;">⚡</span>
-          <span style="font-size:0.7rem;">Chia lẻ</span>
+        <button type="button" class="m-quick-btn" id="m-q-join-room" style="padding:11px 4px;">
+          <span class="q-ico" style="background:var(--color-warning-50);width:34px;height:34px;">🔑</span>
+          <span style="font-size:0.7rem;">Mã phòng</span>
         </button>
         <button type="button" class="m-quick-btn" id="m-q-new-group" style="padding:11px 4px;">
           <span class="q-ico" style="background:var(--color-info-50);width:34px;height:34px;">👥</span>
@@ -1385,11 +1430,7 @@
         }, { isNew: true });
       });
     });
-    body.querySelector("#m-q-quick-split")?.addEventListener("click", () => {
-      ui.tab = "more";
-      ui.subview = "quick";
-      render();
-    });
+    body.querySelector("#m-q-join-room")?.addEventListener("click", openJoinRoomModal);
     body.querySelector("#m-q-new-group")?.addEventListener("click", openCreateGroup);
     body.querySelector("#m-home-new-grp")?.addEventListener("click", openCreateGroup);
     body.querySelectorAll("[data-dismiss-coach]").forEach((btn) => {
@@ -3727,6 +3768,97 @@
     }, 4000);
   }
 
+  function openWhoAreYouRoomPopup(group) {
+    if (!group || !(group.members || []).length) return;
+    const old = document.getElementById("m-who-room-overlay");
+    if (old) old.remove();
+    const overlay = document.createElement("div");
+    overlay.id = "m-who-room-overlay";
+    overlay.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(4px);";
+    overlay.innerHTML = `
+      <div style="background:var(--bg-surface,#fff);color:var(--text-primary,#0f172a);border-radius:22px;max-width:360px;width:100%;padding:22px 18px;box-shadow:0 24px 60px rgba(0,0,0,0.32);text-align:center;">
+        <div style="font-size:3rem;line-height:1.1;margin-bottom:6px;">🤨👀</div>
+        <h2 style="margin:0 0 6px;font-size:1.35rem;font-weight:900;letter-spacing:-0.01em;">Ê!! CU MÀY LÀ AI</h2>
+        <div class="fs-xs text-muted mb-3">Chọn đúng tên của bạn trong nhóm <strong>${U.escapeHTML(group.name)}</strong> để xem thông báo &amp; công nợ chuẩn xác nha!</div>
+        <div class="stack-sm" style="gap:8px;max-height:240px;overflow-y:auto;">
+          ${group.members.map((m) => `
+            <button type="button" class="btn btn-secondary w-full" data-pick-room-who="${U.escapeHTML(m.name)}" style="justify-content:flex-start;gap:10px;padding:10px 14px;border-radius:14px;font-weight:800;">
+              ${U.renderAvatarHTML(m, { sizeClass: "avatar-sm", extraStyle: "border:none;" })}
+              <span>${U.escapeHTML(m.name)}</span>
+            </button>
+          `).join("")}
+        </div>
+        <button type="button" class="btn btn-xs btn-ghost mt-3" id="m-who-room-skip">Để sau</button>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    overlay.querySelectorAll("[data-pick-room-who]").forEach((btn) => {
+      btn.onclick = () => {
+        const picked = btn.dataset.pickRoomWho;
+        state.currentUserName = picked;
+        persist();
+        overlay.remove();
+        render();
+        toast(`Ok đã nhớ mặt ${picked} rồi nha! 😎`);
+      };
+    });
+    overlay.querySelector("#m-who-room-skip")?.addEventListener("click", () => overlay.remove());
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
+  }
+
+  function openJoinRoomModal() {
+    const old = document.getElementById("m-join-room-overlay");
+    if (old) old.remove();
+    const overlay = document.createElement("div");
+    overlay.id = "m-join-room-overlay";
+    overlay.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.58);display:flex;align-items:center;justify-content:center;padding:18px;";
+    overlay.innerHTML = `
+      <div style="background:var(--bg-surface,#fff);color:var(--text-primary,#0f172a);border-radius:20px;max-width:360px;width:100%;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.28);">
+        <div class="row-between mb-2">
+          <h3 style="margin:0;font-size:1.05rem;font-weight:800;">🔑 Tham gia bằng Mã phòng</h3>
+          <button type="button" class="btn-icon" id="m-join-close" style="width:30px;height:30px;">✕</button>
+        </div>
+        <div class="fs-xs text-muted mb-3">Nhập mã phòng bạn bè gửi (VD: <strong>KARA-4829</strong>) để vào nhóm bill ngay lập tức.</div>
+        <input class="input" id="m-join-code-input" placeholder="VD: KARA-4829" style="text-transform:uppercase;font-weight:800;text-align:center;letter-spacing:0.06em;margin-bottom:10px;" />
+        <div id="m-join-err" class="fs-xs text-neg fw-700 mb-2" style="display:none;"></div>
+        <button type="button" class="btn btn-primary w-full" id="m-join-submit">Vào nhóm ngay →</button>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    const close = () => overlay.remove();
+    overlay.querySelector("#m-join-close")?.addEventListener("click", close);
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+    const inp = overlay.querySelector("#m-join-code-input");
+    const errEl = overlay.querySelector("#m-join-err");
+    const go = async () => {
+      const code = window.BillCloud?.normalizeRoomCode(inp?.value || "");
+      if (!code || code.length < 4) {
+        if (errEl) { errEl.style.display = "block"; errEl.textContent = "Nhập mã phòng hợp lệ (ít nhất 4 ký tự)."; }
+        return;
+      }
+      try {
+        const res = await window.BillCloud.pullRoom(code);
+        if (!res || !res.data) throw new Error("Không tìm thấy phòng.");
+        const idx = state.groups.findIndex((g) => g.id === res.data.id);
+        if (idx >= 0) state.groups[idx] = res.data;
+        else state.groups.unshift(res.data);
+        state.activeGroupId = res.data.id;
+        window.BillCloud.linkGroupRoom(res.data.id, code);
+        S.save(state);
+        startLiveSync(code);
+        close();
+        render();
+        toast(`☁️ Đã vào phòng ${code}!`);
+        openWhoAreYouRoomPopup(res.data);
+      } catch (err) {
+        if (errEl) { errEl.style.display = "block"; errEl.textContent = err?.message || "Không tìm thấy phòng này."; }
+      }
+    };
+    overlay.querySelector("#m-join-submit")?.addEventListener("click", go);
+    inp?.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+    setTimeout(() => inp?.focus(), 60);
+  }
+
   async function checkRoomParam() {
     if (!window.BillCloud || !window.BillCloud.isConfigured()) return;
     const params = new URLSearchParams(location.search);
@@ -3747,6 +3879,8 @@
           S.save(state);
           render();
           toast(`☁️ Đã kết nối phòng đồng bộ ${roomCode}!`);
+          // Only show the funny identity picker when joining via a shared room link!
+          openWhoAreYouRoomPopup(res.data);
         }
       } catch (err) {
         console.warn("Could not pull room:", err);
