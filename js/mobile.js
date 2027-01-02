@@ -964,39 +964,141 @@
     el.querySelector("#m-fab-add")?.addEventListener("click", () => openNewExpense());
   }
 
+  function openGroupsDropdownSheet() {
+    const old = document.getElementById("m-grp-dropdown-overlay");
+    if (old) old.remove();
+    const cur = getActiveGroup();
+    const overlay = document.createElement("div");
+    overlay.id = "m-grp-dropdown-overlay";
+    overlay.style.cssText = "position:fixed;inset:0;z-index:9990;background:rgba(15,23,42,0.48);display:flex;align-items:flex-end;justify-content:center;padding:0;backdrop-filter:blur(2px);";
+    overlay.innerHTML = `
+      <div style="background:var(--bg-surface,#fff);color:var(--text-primary,#0f172a);border-radius:22px 22px 0 0;width:100%;max-width:480px;height:66vh;max-height:66vh;display:flex;flex-direction:column;box-shadow:0 -12px 40px rgba(0,0,0,0.22);overflow:hidden;">
+        <div class="row-between" style="padding:14px 18px 10px;border-bottom:1px solid var(--border-subtle,#e2e8f0);flex-shrink:0;">
+          <div>
+            <div class="fw-800" style="font-size:1rem;">Danh sách nhóm (${state.groups.length})</div>
+            <div class="fs-xs text-muted">Chạm để chọn · Giữ để đổi tên nhóm</div>
+          </div>
+          <div class="row" style="gap:6px;">
+            <button type="button" class="btn btn-xs btn-primary" id="m-dd-add-grp" style="width:32px;height:32px;padding:0;border-radius:50%;font-size:1.1rem;justify-content:center;" title="Thêm nhóm mới">＋</button>
+            <button type="button" class="btn-icon" id="m-dd-close" style="width:32px;height:32px;" aria-label="Đóng">✕</button>
+          </div>
+        </div>
+        <div style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 14px 18px;" class="stack-sm">
+          ${state.groups.map((g) => {
+            const active = cur && g.id === cur.id;
+            const sum = C.computeGroupSummary(g);
+            return `
+              <button type="button" class="m-group-card ${active ? "selected" : ""}" data-dd-group="${g.id}" style="width:100%;text-align:left;padding:11px 13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                <div class="row" style="gap:10px;min-width:0;flex:1;">
+                  <span class="group-emoji" style="background:${g.color || "#0f766e"}1a;">${U.escapeHTML(g.emoji || "🧾")}</span>
+                  <div style="min-width:0;flex:1;">
+                    <div class="fw-800 truncate" style="font-size:0.94rem;">${U.escapeHTML(g.name)}</div>
+                    <div class="fs-xs text-muted">${(g.members || []).length} thành viên · ${(g.expenses || []).length} bill · ${U.formatShortVND(sum.totalSpent)}</div>
+                  </div>
+                </div>
+                ${active ? `<span class="badge badge-primary" style="flex-shrink:0;">Đang xem</span>` : `<span class="text-muted" style="flex-shrink:0;">›</span>`}
+              </button>
+            `;
+          }).join("")}
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    const close = () => overlay.remove();
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+    overlay.querySelector("#m-dd-close")?.addEventListener("click", close);
+    overlay.querySelector("#m-dd-add-grp")?.addEventListener("click", () => { close(); openCreateGroup(); });
+    overlay.querySelectorAll("[data-dd-group]").forEach((btn) => {
+      const gid = btn.dataset.ddGroup;
+      let lpTimer = null;
+      let held = false;
+      const startLP = () => {
+        held = false;
+        lpTimer = setTimeout(() => {
+          held = true;
+          const grp = state.groups.find((x) => x.id === gid);
+          if (grp) { close(); openEditGroup(grp); }
+        }, 520);
+      };
+      const cancelLP = () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } };
+      btn.addEventListener("touchstart", startLP, { passive: true });
+      btn.addEventListener("touchend", cancelLP);
+      btn.addEventListener("touchmove", cancelLP);
+      btn.addEventListener("mousedown", startLP);
+      btn.addEventListener("mouseup", cancelLP);
+      btn.addEventListener("mouseleave", cancelLP);
+      btn.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        const grp = state.groups.find((x) => x.id === gid);
+        if (grp) { close(); openEditGroup(grp); }
+      });
+      btn.addEventListener("click", () => {
+        if (held) return;
+        if (state.activeGroupId !== gid) resetGroupScopedFilters();
+        state.activeGroupId = gid;
+        ui.expandedExpIds.clear();
+        close();
+        persist();
+        render();
+      });
+    });
+  }
+
   function renderGroupStrip() {
     if (!state.groups.length) return "";
     const cur = getActiveGroup();
+    const showDropdown = state.groups.length >= 2;
     return `
-      <div class="m-group-strip" aria-label="Chọn nhóm">
+      <div class="m-group-strip" aria-label="Chọn nhóm" style="align-items:center;">
         ${state.groups.map((g) => `
-          <button type="button" class="m-gchip ${cur && g.id === cur.id ? "active" : ""}" data-select-group="${g.id}">
+          <button type="button" class="m-gchip ${cur && g.id === cur.id ? "active" : ""}" data-select-group="${g.id}" title="Chạm để chọn · Giữ để đổi tên nhóm">
             <span>${U.escapeHTML(g.emoji || "🧾")}</span>
             <span>${U.escapeHTML(g.name)}</span>
           </button>
         `).join("")}
-        ${cur ? `<button type="button" class="m-gchip" id="m-strip-edit-group" title="Đổi tên &amp; cài đặt nhóm">✏️ Đổi tên</button>` : ""}
-        <button type="button" class="m-gchip" id="m-strip-add-group" style="border-style:dashed;">＋ Nhóm</button>
+        ${showDropdown ? `<button type="button" class="m-gchip" id="m-strip-more-groups" aria-label="Xem tất cả nhóm" title="Sổ danh sách tất cả nhóm" style="padding:0;width:36px;min-width:36px;height:36px;justify-content:center;font-size:1rem;">▾</button>` : ""}
+        <button type="button" class="m-gchip" id="m-strip-add-group" aria-label="Thêm nhóm mới" title="Thêm nhóm mới" style="border-style:dashed;padding:0;width:36px;min-width:36px;height:36px;justify-content:center;font-size:1.15rem;font-weight:800;">＋</button>
       </div>
     `;
   }
 
   function bindGroupStrip(container) {
     container.querySelectorAll("[data-select-group]").forEach((btn) => {
+      const gid = btn.dataset.selectGroup;
+      let lpTimer = null;
+      let held = false;
+      const startLP = () => {
+        held = false;
+        lpTimer = setTimeout(() => {
+          held = true;
+          const grp = state.groups.find((x) => x.id === gid);
+          if (grp) openEditGroup(grp);
+        }, 520);
+      };
+      const cancelLP = () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } };
+      btn.addEventListener("touchstart", startLP, { passive: true });
+      btn.addEventListener("touchend", cancelLP);
+      btn.addEventListener("touchmove", cancelLP);
+      btn.addEventListener("mousedown", startLP);
+      btn.addEventListener("mouseup", cancelLP);
+      btn.addEventListener("mouseleave", cancelLP);
+      btn.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        const grp = state.groups.find((x) => x.id === gid);
+        if (grp) openEditGroup(grp);
+      });
       btn.addEventListener("click", () => {
-        if (state.activeGroupId !== btn.dataset.selectGroup) {
+        if (held) return;
+        if (state.activeGroupId !== gid) {
           resetGroupScopedFilters();
         }
-        state.activeGroupId = btn.dataset.selectGroup;
+        state.activeGroupId = gid;
         ui.expandedExpIds.clear();
         persist();
         render();
       });
     });
-    container.querySelector("#m-strip-edit-group")?.addEventListener("click", () => {
-      const cur = getActiveGroup();
-      if (cur) openEditGroup(cur);
-    });
+    container.querySelector("#m-strip-more-groups")?.addEventListener("click", openGroupsDropdownSheet);
     container.querySelector("#m-strip-add-group")?.addEventListener("click", openCreateGroup);
   }
 
