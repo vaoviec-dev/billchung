@@ -919,7 +919,7 @@ Cảm ơn quý khách & hẹn gặp lại!`;
               qty,
               amount: Math.round(Number(it.amount) || 0),
               memberIds: [],
-              perPerson: false,
+              perPerson: null,
             };
           });
 

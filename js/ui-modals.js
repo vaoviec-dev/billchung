@@ -95,6 +95,8 @@ window.BillModals = (function () {
     if (!draft.splitData) draft.splitData = {};
     if (!Array.isArray(draft.items) || !draft.items.length) {
       draft.items = [{ id: U.uid("item"), name: "", amount: 0, memberIds: [], perPerson: null }];
+    } else if (!isEdit) {
+      draft.items = draft.items.map((it) => ({ ...it, perPerson: null, memberIds: Array.isArray(it.memberIds) ? it.memberIds : [] }));
     }
     if (draft.subtotal == null) draft.subtotal = draft.amount || 0;
     let multiPayerMode = draft.payers.length > 1;
