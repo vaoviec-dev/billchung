@@ -428,12 +428,72 @@ Cảm ơn quý khách & hẹn gặp lại!`;
     if (!root) return;
     const settings = loadSettings();
     let imageDataUrl = "";
+    let originalFile = null;
+    let savedFileName = "";
     let scanning = false;
     let progressPct = 0;
     let progressMsg = "";
     let errorMsg = "";
     let result = null; // parsed receipt draft
     let showRaw = false;
+
+    function buildScanFilename(file) {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      const rawName = String(file?.name || "");
+      const m = rawName.match(/\.([a-zA-Z0-9]{2,5})$/);
+      const ext = m ? m[1].toLowerCase() : (file?.type === "image/png" ? "png" : "jpg");
+      return `bill550-scan-${stamp}.${ext}`;
+    }
+
+    function dataUrlToBlob(dataUrl) {
+      const parts = String(dataUrl || "").split(",");
+      if (parts.length < 2) return null;
+      const mimeMatch = parts[0].match(/data:([^;]+);base64/);
+      const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+      const bin = atob(parts[1]);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return new Blob([arr], { type: mime });
+    }
+
+    function downloadScanFile(file, dataUrl, fileName) {
+      try {
+        const blob = file instanceof Blob ? file : dataUrlToBlob(dataUrl);
+        if (!blob) return false;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName || buildScanFilename(file);
+        a.style.display = "none";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2500);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function shareOrSaveScanImage() {
+      const blob = originalFile instanceof Blob ? originalFile : dataUrlToBlob(imageDataUrl);
+      if (!blob) return;
+      const name = savedFileName || buildScanFilename(originalFile);
+      try {
+        const f = new File([blob], name, { type: blob.type || "image/jpeg" });
+        if (navigator.canShare && navigator.canShare({ files: [f] })) {
+          await navigator.share({ files: [f], title: "Ảnh hóa đơn Bill550" });
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+      if (downloadScanFile(blob, imageDataUrl, name)) {
+        window.BillApp.toast(`Đã lưu ảnh ${name} về thiết bị ✓`);
+      }
+    }
 
     function close() {
       root.innerHTML = "";
@@ -497,6 +557,7 @@ Cảm ơn quý khách & hẹn gặp lại!`;
                     <img src="${imageDataUrl}" alt="Ảnh bill" class="receipt-thumb" style="max-height:240px;margin-bottom:12px;" />
                     <div class="row-wrap" style="justify-content:center;">
                       <button type="button" class="btn btn-primary" id="scan-start-btn" ${scanning ? "disabled" : ""}>${scanning ? "⏳ Đang quét..." : "🔍 Quét hóa đơn ngay"}</button>
+                      <button type="button" class="btn btn-soft" id="scan-save-img-btn">💾 Lưu ảnh về máy</button>
                       <label class="btn btn-secondary" style="cursor:pointer;">
                         🔄 Chọn ảnh khác
                         <input type="file" accept="image/*" id="scan-file-input" style="display:none;" />
@@ -537,8 +598,9 @@ Cảm ơn quý khách & hẹn gặp lại!`;
                 ` : ""}
               ` : `
                 <!-- Step 2: Review & Quick Edit Extracted Receipt -->
-                <div class="validation-pill ok">
+                <div class="validation-pill ok" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
                   <span>✓ Đã tách tự động ${result.items.length} món từ hóa đơn! Kiểm tra nhanh rồi bấm Tiếp tục để chọn người trả &amp; người chia.</span>
+                  ${imageDataUrl || originalFile ? `<button type="button" class="btn btn-xs btn-soft" id="scan-save-img-btn-2">💾 Lưu ảnh bill</button>` : ""}
                 </div>
 
                 <div class="form-row-3">
@@ -628,9 +690,15 @@ Cảm ơn quý khách & hẹn gặp lại!`;
         return;
       }
       errorMsg = "";
+      originalFile = file;
+      savedFileName = buildScanFilename(file);
+      const savedOk = downloadScanFile(file, "", savedFileName);
       try {
         imageDataUrl = await U.compressImageFile(file, 1400, 0.85);
         render();
+        if (savedOk) {
+          window.BillApp.toast(`💾 Đã lưu ảnh ${savedFileName} về thiết bị`);
+        }
         // Auto-start scan immediately when user captures/picks image!
         runScan();
       } catch {
@@ -723,6 +791,8 @@ Cảm ơn quý khách & hẹn gặp lại!`;
       document.getElementById("scan-cam-input")?.addEventListener("change", (e) => handleFile(e.target.files?.[0]));
       document.getElementById("scan-file-input")?.addEventListener("change", (e) => handleFile(e.target.files?.[0]));
       document.getElementById("scan-start-btn")?.addEventListener("click", runScan);
+      document.getElementById("scan-save-img-btn")?.addEventListener("click", shareOrSaveScanImage);
+      document.getElementById("scan-save-img-btn-2")?.addEventListener("click", shareOrSaveScanImage);
 
       document.getElementById("scan-sample-btn")?.addEventListener("click", () => {
         errorMsg = "";
