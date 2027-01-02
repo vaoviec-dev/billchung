@@ -747,6 +747,100 @@ window.BillCloud = (function () {
     draw();
   }
 
+  const VAPID_PUBLIC_KEY = "BJIOBcwW0VIFkMyDcTnxqkotPom2oMXPfToRCyUYzQqbgVPK4AGsKB10ScfTj2HAgF13wHzlj-anR5KXXuTt22o";
+
+  function _urlBase64ToUint8Array(base64String) {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const rawData = atob(base64);
+    const out = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) out[i] = rawData.charCodeAt(i);
+    return out;
+  }
+
+  let _swRegPromise = null;
+  function registerServiceWorker() {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+      return Promise.resolve(null);
+    }
+    if (!_swRegPromise) {
+      _swRegPromise = navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => null);
+    }
+    return _swRegPromise;
+  }
+
+  async function subscribePushForRoom(roomCode, memberName = "") {
+    const cfg = loadConfig();
+    const clean = normalizeRoomCode(roomCode);
+    if (!isConfigured() || clean.length < 4) return null;
+    if (typeof window === "undefined" || !("Notification" in window) || Notification.permission !== "granted") {
+      return null;
+    }
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return null;
+    try {
+      const reg = (await registerServiceWorker()) || (await navigator.serviceWorker.ready);
+      if (!reg || !reg.pushManager) return null;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: _urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+        });
+      }
+      const json = sub.toJSON();
+      const endpoint = json.endpoint || "";
+      const p256dh = json.keys?.p256dh || "";
+      const auth = json.keys?.auth || "";
+      if (!endpoint || !p256dh || !auth) return null;
+
+      await fetch(`${cfg.supabaseUrl}/rest/v1/billchung_push_subs?on_conflict=room_code,endpoint`, {
+        method: "POST",
+        headers: headers(cfg, { Prefer: "resolution=merge-duplicates,return=minimal" }),
+        body: JSON.stringify({
+          room_code: clean,
+          endpoint,
+          p256dh,
+          auth,
+          member_name: String(memberName || "").slice(0, 60),
+          user_agent: String(navigator.userAgent || "").slice(0, 180),
+          updated_at: new Date().toISOString(),
+        }),
+      });
+      return endpoint;
+    } catch (err) {
+      console.warn("subscribePushForRoom error:", err);
+      return null;
+    }
+  }
+
+  async function sendRoomPush({ roomCode, title, body, url, tag }) {
+    const cfg = loadConfig();
+    const clean = normalizeRoomCode(roomCode);
+    if (!isConfigured() || clean.length < 4) return;
+    try {
+      let excludeEndpoint = "";
+      if ("serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = await reg?.pushManager?.getSubscription();
+        excludeEndpoint = sub?.endpoint || "";
+      }
+      await fetch(`${cfg.supabaseUrl}/functions/v1/send-push`, {
+        method: "POST",
+        headers: headers(cfg),
+        body: JSON.stringify({
+          roomCode: clean,
+          title,
+          body,
+          url: url || buildRoomShareUrl(clean) + "#debts",
+          tag,
+          excludeEndpoint,
+        }),
+      });
+    } catch (err) {
+      console.warn("sendRoomPush error:", err);
+    }
+  }
+
   return {
     DEFAULT_CONFIG,
     loadConfig,
@@ -780,5 +874,8 @@ window.BillCloud = (function () {
     stopRoomAutoPull,
     openAuthModal,
     buildRoomShareUrl,
+    registerServiceWorker,
+    subscribePushForRoom,
+    sendRoomPush,
   };
 })();

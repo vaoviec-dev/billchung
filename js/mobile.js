@@ -2423,6 +2423,15 @@
             });
             S.logActivity(group, "⏳", `${fm} báo đã trả ${U.formatVND(shownAmt)} cho ${tm} (chờ xác nhận)`);
             persist();
+            const rCode = window.BillCloud?.getRoomCode?.(group.id);
+            if (rCode) {
+              window.BillCloud.sendRoomPush?.({
+                roomCode: rCode,
+                title: `💸 ${fm} báo đã trả nợ!`,
+                body: `[${group.name}] ${fm} báo đã trả ${U.formatVND(shownAmt)} cho ${tm}. Chạm để xác nhận đã nhận.`,
+                tag: `${group.id}:paid:${d.from}:${d.to}`,
+              });
+            }
             render();
             toast(`⏳ Đã gửi thông báo 1 lần cho ${tm} — chờ xác nhận!`, { onUndo: undoLastAction });
           },
@@ -2447,6 +2456,15 @@
             st.confirmedAt = Date.now();
             S.logActivity(group, "✅", `${tm} đã xác nhận nhận ${U.formatVND(st.amount)} từ ${fm}`);
             persist();
+            const rCode = window.BillCloud?.getRoomCode?.(group.id);
+            if (rCode) {
+              window.BillCloud.sendRoomPush?.({
+                roomCode: rCode,
+                title: `✅ ${tm} đã xác nhận nhận tiền!`,
+                body: `[${group.name}] Đã xác nhận ${fm} trả ${U.formatVND(st.amount)} cho ${tm} — công nợ đã được xóa.`,
+                tag: `${group.id}:confirmed:${st.id}`,
+              });
+            }
             render();
             toast(`✅ Đã xác nhận nhận tiền — đã xóa nợ ${fm} → ${tm}!`, { onUndo: undoLastAction });
           },
@@ -3810,6 +3828,7 @@
      ------------------------------------------------------------------------ */
   function startLiveSync(roomCode) {
     if (!window.BillCloud || !window.BillCloud.isConfigured() || !roomCode) return;
+    window.BillCloud.subscribePushForRoom?.(roomCode, state.currentUserName);
     window.BillCloud.startRoomAutoPull(roomCode, (remoteGroup, code) => {
       if (!remoteGroup || !remoteGroup.id) return;
       // Skip if user is typing inside an active modal
@@ -4004,10 +4023,21 @@
 
     checkShareHash();
     checkRoomParam();
+    window.BillCloud?.registerServiceWorker?.();
+    if (location.hash === "#debts" && state.groups.length) {
+      ui.tab = "debts";
+      ui.subview = null;
+      render();
+      setTimeout(() => document.getElementById("m-settlements-sec")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+    }
     U.notifyNewSettlementEvents?.(state.groups, { seedOnly: true });
     setTimeout(() => {
       U.promptNotificationPermission?.({
-        onGranted: () => toast("🔔 Đã bật thông báo trả nợ & xác nhận tiền!"),
+        onGranted: () => {
+          toast("🔔 Đã bật thông báo đẩy ngay cả khi đóng app!");
+          const rCode = state.activeGroupId ? window.BillCloud?.getRoomCode?.(state.activeGroupId) : "";
+          if (rCode) window.BillCloud?.subscribePushForRoom?.(rCode, state.currentUserName);
+        },
       });
     }, 650);
   }
