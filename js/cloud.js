@@ -432,6 +432,175 @@ window.BillCloud = (function () {
     render();
   }
 
+  const AUTH_KEY = "billchung_auth_v1";
+  let pollTimer = null;
+
+  function loadSession() {
+    try {
+      const raw = localStorage.getItem(AUTH_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.access_token && parsed.user) return parsed;
+      }
+    } catch {}
+    return null;
+  }
+
+  function saveSession(sess) {
+    try {
+      if (sess) localStorage.setItem(AUTH_KEY, JSON.stringify(sess));
+      else localStorage.removeItem(AUTH_KEY);
+    } catch {}
+  }
+
+  async function signUp(email, password) {
+    const cfg = loadConfig();
+    if (!isConfigured()) throw new Error("Hãy cấu hình Supabase URL & Anon Key trong Đồng bộ Cloud trước.");
+    const res = await fetch(`${cfg.supabaseUrl}/auth/v1/signup`, {
+      method: "POST",
+      headers: headers(cfg),
+      body: JSON.stringify({ email: String(email || "").trim(), password: String(password || "") }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.msg || data.error_description || data.error || `HTTP ${res.status}`);
+    if (data.access_token && data.user) saveSession(data);
+    return data;
+  }
+
+  async function signIn(email, password) {
+    const cfg = loadConfig();
+    if (!isConfigured()) throw new Error("Hãy cấu hình Supabase URL & Anon Key trong Đồng bộ Cloud trước.");
+    const res = await fetch(`${cfg.supabaseUrl}/auth/v1/token?grant_type=password`, {
+      method: "POST",
+      headers: headers(cfg),
+      body: JSON.stringify({ email: String(email || "").trim(), password: String(password || "") }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.msg || data.error_description || data.error || `HTTP ${res.status}`);
+    saveSession(data);
+    return data;
+  }
+
+  function signOut() {
+    saveSession(null);
+  }
+
+  function stopRoomAutoPull() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  }
+
+  function startRoomAutoPull(roomCode, onUpdate, intervalMs = 5000) {
+    stopRoomAutoPull();
+    const clean = normalizeRoomCode(roomCode);
+    if (!clean || !isConfigured()) return;
+    let lastHash = "";
+    pollTimer = setInterval(async () => {
+      try {
+        const remote = await pullRoom(clean);
+        if (!remote || !remote.data) return;
+        const nextHash = JSON.stringify(remote.data);
+        if (nextHash !== lastHash) {
+          lastHash = nextHash;
+          if (typeof onUpdate === "function") onUpdate(remote.data, clean);
+        }
+      } catch {}
+    }, intervalMs);
+  }
+
+  function openAuthModal({ onAuthChange } = {}) {
+    const root = document.getElementById("modal-root");
+    if (!root) return;
+    const configured = isConfigured();
+    const sess = loadSession();
+    let mode = "login";
+
+    function close() {
+      root.innerHTML = "";
+      document.body.style.overflow = "";
+    }
+
+    function draw() {
+      const current = loadSession();
+      root.innerHTML = `
+        <div class="modal-backdrop" id="auth-modal-backdrop">
+          <div class="modal-panel modal-sm" role="dialog" aria-modal="true">
+            <div class="modal-head">
+              <h2>👤 Tài khoản Bill550</h2>
+              <button type="button" class="btn-icon" id="auth-close" aria-label="Đóng">✕</button>
+            </div>
+            <div class="modal-body">
+              ${!configured ? `
+                <div class="card" style="background:var(--color-warning-50,#fffbeb);border:1px solid var(--color-warning-200,#fde68a);">
+                  <div class="fs-sm fw-700" style="color:var(--color-warning-700,#92400e);">Cần kết nối Supabase để đăng nhập đa thiết bị</div>
+                  <div class="fs-xs text-muted mt-1" style="line-height:1.45;">App hiện chạy dạng tĩnh trên GitHub Pages (không có máy chủ riêng). Hãy vào <strong>Đồng bộ Cloud (Supabase)</strong> điền URL &amp; Anon Key miễn phí để bật Đăng nhập &amp; đồng bộ tức thì giữa nhiều người!</div>
+                </div>
+              ` : current ? `
+                <div class="card" style="background:var(--bg-surface-muted);text-align:center;">
+                  <div style="font-size:2rem;">✅</div>
+                  <div class="fw-800 mt-1">${U.escapeHTML(current.user?.email || "Đã đăng nhập")}</div>
+                  <div class="fs-xs text-muted mt-1">Đang đăng nhập Supabase Auth</div>
+                </div>
+                <button type="button" class="btn btn-danger-soft w-full" id="auth-logout-btn">Đăng xuất</button>
+              ` : `
+                <div class="segmented w-full">
+                  <button type="button" id="auth-tab-login" class="${mode === "login" ? "active" : ""}" style="flex:1;">Đăng nhập</button>
+                  <button type="button" id="auth-tab-signup" class="${mode === "signup" ? "active" : ""}" style="flex:1;">Đăng ký</button>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Email</label>
+                  <input class="input" id="auth-email" type="email" placeholder="ban@example.com" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Mật khẩu</label>
+                  <input class="input" id="auth-pass" type="password" placeholder="Tối thiểu 6 ký tự" />
+                </div>
+                <div id="auth-msg" class="fs-xs" style="display:none;"></div>
+                <button type="button" class="btn btn-primary w-full" id="auth-submit-btn">${mode === "login" ? "Đăng nhập" : "Tạo tài khoản"}</button>
+              `}
+            </div>
+            <div class="modal-foot">
+              <button type="button" class="btn btn-secondary" id="auth-close-2">Đóng</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.style.overflow = "hidden";
+      document.getElementById("auth-modal-backdrop")?.addEventListener("click", (e) => {
+        if (e.target.id === "auth-modal-backdrop") close();
+      });
+      document.getElementById("auth-close")?.addEventListener("click", close);
+      document.getElementById("auth-close-2")?.addEventListener("click", close);
+      document.getElementById("auth-tab-login")?.addEventListener("click", () => { mode = "login"; draw(); });
+      document.getElementById("auth-tab-signup")?.addEventListener("click", () => { mode = "signup"; draw(); });
+      document.getElementById("auth-logout-btn")?.addEventListener("click", () => {
+        signOut();
+        window.BillApp?.toast?.("Đã đăng xuất.");
+        if (onAuthChange) onAuthChange(null);
+        draw();
+      });
+      document.getElementById("auth-submit-btn")?.addEventListener("click", async () => {
+        const email = document.getElementById("auth-email")?.value.trim() || "";
+        const pass = document.getElementById("auth-pass")?.value || "";
+        const msg = document.getElementById("auth-msg");
+        if (!email || pass.length < 6) {
+          if (msg) { msg.style.display = "block"; msg.className = "fs-xs text-neg fw-700"; msg.textContent = "Nhập email hợp lệ và mật khẩu tối thiểu 6 ký tự."; }
+          return;
+        }
+        try {
+          const data = mode === "login" ? await signIn(email, pass) : await signUp(email, pass);
+          window.BillApp?.toast?.(mode === "login" ? "Đăng nhập thành công ✓" : "Đăng ký thành công! Kiểm tra email xác nhận nếu Supabase yêu cầu.");
+          if (onAuthChange) onAuthChange(loadSession());
+          draw();
+          if (data?.access_token) close();
+        } catch (err) {
+          if (msg) { msg.style.display = "block"; msg.className = "fs-xs text-neg fw-700"; msg.textContent = err?.message || "Lỗi đăng nhập."; }
+        }
+      });
+    }
+
+    draw();
+  }
+
   return {
     DEFAULT_CONFIG,
     loadConfig,
@@ -446,5 +615,12 @@ window.BillCloud = (function () {
     fetchHistory,
     scheduleAutoSync,
     openCloudModal,
+    loadSession,
+    signUp,
+    signIn,
+    signOut,
+    startRoomAutoPull,
+    stopRoomAutoPull,
+    openAuthModal,
   };
 })();

@@ -2082,17 +2082,22 @@
             const fm = memberMap[st.from]?.name || "?";
             const tm = memberMap[st.to]?.name || "?";
             const isLast = idx === filteredSettlements.length - 1;
+            const isPending = st.status === "pending_confirm";
             return `
-              <div class="row-between" style="padding:10px 0;${isLast ? "" : "border-bottom:1px solid var(--border-subtle);"}gap:8px;flex-wrap:wrap;">
+              <div class="row-between" style="padding:10px 0;${isLast ? "" : "border-bottom:1px solid var(--border-subtle);"}gap:8px;flex-wrap:wrap;${isPending ? "background:rgba(245,158,11,0.08);margin:0 -6px;padding:10px 6px;border-radius:10px;" : ""}">
                 <div class="row" style="gap:9px;min-width:0;flex:1;align-items:flex-start;">
-                  <input type="checkbox" checked data-toggle-unpaid-st="${st.id}" title="Bỏ tích để hoàn lại công nợ (tự tính lại số tiền)" style="width:18px;height:18px;accent-color:#16a34a;cursor:pointer;flex-shrink:0;margin:2px 0 0;" />
+                  ${isPending
+                    ? `<span title="Chờ chủ nợ xác nhận" style="font-size:1.05rem;flex-shrink:0;margin-top:1px;">⏳</span>`
+                    : `<input type="checkbox" checked data-toggle-unpaid-st="${st.id}" title="Bỏ tích để hoàn lại công nợ (tự tính lại số tiền)" style="width:18px;height:18px;accent-color:#16a34a;cursor:pointer;flex-shrink:0;margin:2px 0 0;" />`}
                   <div style="min-width:0;flex:1;">
-                    <div class="fs-sm fw-700">${U.escapeHTML(fm)} <span class="text-muted fw-600">đã trả</span> ${U.escapeHTML(tm)}</div>
+                    <div class="fs-sm fw-700">${U.escapeHTML(fm)} <span class="text-muted fw-600">${isPending ? "báo đã trả" : "đã trả"}</span> ${U.escapeHTML(tm)}</div>
                     <div class="fs-xs text-muted">${U.escapeHTML(U.formatDate(st.date))} · ${U.escapeHTML(st.method || "Chuyển khoản")}${st.note ? ` · ${U.escapeHTML(st.note)}` : ""}</div>
+                    ${isPending ? `<div class="fs-xs fw-700 mt-1" style="color:var(--color-warning-600,#d97706);">Chờ ${U.escapeHTML(tm)} xác nhận đã nhận tiền — chưa xóa nợ</div>` : ""}
                   </div>
                 </div>
-                <div class="row" style="gap:6px;flex-shrink:0;">
-                  <strong class="money text-pos fs-sm">${U.formatVND(st.amount)}</strong>
+                <div class="row" style="gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
+                  <strong class="money ${isPending ? "text-warn" : "text-pos"} fs-sm">${U.formatVND(st.amount)}</strong>
+                  ${isPending ? `<button type="button" class="btn btn-xs btn-primary" data-confirm-recv-st="${st.id}">✅ Xác nhận đã nhận</button>` : ""}
                   <button type="button" class="btn btn-xs btn-secondary" data-edit-settle="${st.id}" title="Sửa khoản thanh toán">✏️ Sửa</button>
                   <button type="button" class="m-icon-btn" style="width:30px;height:30px;font-size:0.78rem;" data-del-settle="${st.id}" title="Xóa & hoàn tác">↩</button>
                 </div>
@@ -2220,13 +2225,31 @@
           amount: shownAmt,
           method: "VietQR",
           date: U.todayISO(),
-          note: "Tích nhanh đã trả",
+          status: "pending_confirm",
+          note: "Chờ chủ nợ xác nhận đã nhận",
           createdAt: Date.now(),
         });
-        S.logActivity(group, "✅", `${fm} đã trả ${U.formatVND(shownAmt)} cho ${tm}`);
+        S.logActivity(group, "⏳", `${fm} báo đã trả ${U.formatVND(shownAmt)} cho ${tm} (chờ xác nhận)`);
         persist();
         render();
-        toast(`✓ ${fm} đã trả ${tm} ${U.formatVND(shownAmt)}!`, { onUndo: undoLastAction });
+        toast(`⏳ Đã báo ${fm} trả ${tm} — chờ ${tm} xác nhận đã nhận!`, { onUndo: undoLastAction });
+      });
+    });
+
+    body.querySelectorAll("[data-confirm-recv-st]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const st = (group.settlements || []).find((x) => x.id === btn.dataset.confirmRecvSt);
+        if (!st) return;
+        const fm = memberMap[st.from]?.name || "?";
+        const tm = memberMap[st.to]?.name || "?";
+        S.snapshot(state);
+        st.status = "confirmed";
+        st.note = "Chủ nợ đã xác nhận nhận tiền";
+        st.confirmedAt = Date.now();
+        S.logActivity(group, "✅", `${tm} đã xác nhận nhận ${U.formatVND(st.amount)} từ ${fm}`);
+        persist();
+        render();
+        toast(`✅ Đã xác nhận nhận tiền — đã xóa nợ ${fm} → ${tm}!`, { onUndo: undoLastAction });
       });
     });
 
@@ -2336,9 +2359,19 @@
 
       <div class="m-sec-title" style="margin:6px 4px 8px;">Chia sẻ &amp; Dữ liệu</div>
       <div class="m-card" style="padding:0;overflow:hidden;margin-bottom:14px;">
+        <button type="button" class="m-menu-item" id="m-act-ai">
+          <span class="m-menu-ico" style="background:var(--color-primary-50);">🤖</span>
+          <div class="m-menu-text flex-1"><strong>Hỏi AI về hóa đơn</strong><span>Trả lời tức thì ai nợ ai, tổng chi, quỹ...</span></div>
+          <span class="text-muted">›</span>
+        </button>
         <button type="button" class="m-menu-item" id="m-act-contacts">
           <span class="m-menu-ico" style="background:var(--color-primary-50);">📒</span>
           <div class="m-menu-text flex-1"><strong>Danh bạ &amp; STK quen</strong><span>Lưu sẵn ngân hàng/STK để tự điền nhanh</span></div>
+          <span class="text-muted">›</span>
+        </button>
+        <button type="button" class="m-menu-item" id="m-act-auth">
+          <span class="m-menu-ico" style="background:var(--color-info-50);">👤</span>
+          <div class="m-menu-text flex-1"><strong>Tài khoản (Đăng nhập / Đăng ký)</strong><span>Đồng bộ cá nhân qua Supabase Auth</span></div>
           <span class="text-muted">›</span>
         </button>
         <button type="button" class="m-menu-item" id="m-act-cloud">
@@ -2404,6 +2437,14 @@
 
     body.querySelector("#m-act-edit-group")?.addEventListener("click", () => {
       if (group) openEditGroup(group);
+    });
+
+    body.querySelector("#m-act-ai")?.addEventListener("click", () => {
+      window.BillAI?.openChatModal(group);
+    });
+
+    body.querySelector("#m-act-auth")?.addEventListener("click", () => {
+      window.BillCloud?.openAuthModal();
     });
 
     body.querySelector("#m-act-contacts")?.addEventListener("click", () => {

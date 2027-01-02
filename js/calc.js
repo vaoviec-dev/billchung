@@ -46,6 +46,18 @@ window.BillCalc = (function () {
     return result;
   }
 
+  function computeItemizedBase(items) {
+    return (Array.isArray(items) ? items : []).reduce((s, it) => {
+      const amt = Math.max(0, Number(it.amount) || 0);
+      if (amt <= 0) return s;
+      if (it.perPerson) {
+        const cnt = Array.isArray(it.memberIds) ? it.memberIds.length : 0;
+        return s + amt * cnt;
+      }
+      return s + amt;
+    }, 0);
+  }
+
   /**
    * Compute total bill in VND taking into account currency rate, items, VAT/service/discount.
    */
@@ -54,7 +66,7 @@ window.BillCalc = (function () {
     let baseForeign = 0;
 
     if (expense.splitType === "itemized" && Array.isArray(expense.items) && expense.items.length > 0) {
-      baseForeign = expense.items.reduce((s, it) => s + (Number(it.amount) || 0), 0);
+      baseForeign = computeItemizedBase(expense.items);
     } else {
       baseForeign = Number(expense.subtotal ?? expense.amount) || 0;
     }
@@ -117,13 +129,23 @@ window.BillCalc = (function () {
       for (const it of items) {
         const amt = Math.max(0, Number(it.amount) || 0);
         if (amt <= 0) continue;
-        const users = (Array.isArray(it.memberIds) && it.memberIds.length > 0)
-          ? it.memberIds.filter((id) => allIds.includes(id))
-          : allIds;
-        if (!users.length) continue;
-        const per = amt / users.length;
-        for (const id of users) {
-          memberRaw[id] = (memberRaw[id] || 0) + per;
+        if (it.perPerson) {
+          const users = Array.isArray(it.memberIds)
+            ? it.memberIds.filter((id) => allIds.includes(id))
+            : [];
+          if (!users.length) continue;
+          for (const id of users) {
+            memberRaw[id] = (memberRaw[id] || 0) + amt;
+          }
+        } else {
+          const users = (Array.isArray(it.memberIds) && it.memberIds.length > 0)
+            ? it.memberIds.filter((id) => allIds.includes(id))
+            : allIds;
+          if (!users.length) continue;
+          const per = amt / users.length;
+          for (const id of users) {
+            memberRaw[id] = (memberRaw[id] || 0) + per;
+          }
         }
       }
       const entries = Object.entries(memberRaw)
@@ -336,6 +358,7 @@ window.BillCalc = (function () {
       settledOut[id] = 0;
     }
     for (const st of group.settlements || []) {
+      if (st.status === "pending_confirm") continue;
       const amt = Math.round(Number(st.amount) || 0);
       if (amt <= 0) continue;
       if (memberIds.includes(st.from) && memberIds.includes(st.to)) {
@@ -393,6 +416,7 @@ window.BillCalc = (function () {
   return {
     FUND_ID,
     allocateInteger,
+    computeItemizedBase,
     computeExpenseTotal,
     computeExpenseShares,
     simplifyDebts,

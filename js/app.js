@@ -2147,13 +2147,14 @@ window.BillApp = (function () {
             amount: displayAmt,
             method: "VietQR",
             date: U.todayISO(),
-            note: "Tích nhanh đã trả",
+            status: "pending_confirm",
+            note: "Chờ chủ nợ xác nhận đã nhận",
             createdAt: Date.now(),
           });
-          S.logActivity(group, "✅", `${fm} đã trả ${U.formatVND(displayAmt)} cho ${tm}`);
+          S.logActivity(group, "⏳", `${fm} báo đã trả ${U.formatVND(displayAmt)} cho ${tm} (chờ xác nhận)`);
           persist();
           render();
-          toast(`✓ ${fm} đã trả ${tm} ${U.formatVND(displayAmt)}!`, { undo: true });
+          toast(`⏳ Đã báo ${fm} trả ${tm} — chờ ${tm} xác nhận đã nhận!`, { undo: true });
         };
       });
 
@@ -2214,25 +2215,32 @@ window.BillApp = (function () {
         wrap.innerHTML = `
           ${summaryHtml}
           <div class="stack-sm">
-            ${visible.map((st) => `
-              <div class="row-between" style="padding:10px 12px;border-radius:var(--radius-sm);background:var(--bg-surface-muted);gap:10px;">
+            ${visible.map((st) => {
+              const isPending = st.status === "pending_confirm";
+              return `
+              <div class="row-between" style="padding:10px 12px;border-radius:var(--radius-sm);background:${isPending ? "rgba(245,158,11,0.1)" : "var(--bg-surface-muted)"};gap:10px;">
                 <div class="row" style="gap:9px;min-width:0;flex:1;align-items:flex-start;">
-                  <input type="checkbox" checked data-toggle-unpaid-st="${st.id}" class="no-print" title="Bỏ tích nếu chưa trả — sẽ tự tính lại công nợ" style="width:18px;height:18px;accent-color:#16a34a;cursor:pointer;flex-shrink:0;margin:2px 0 0;" />
+                  ${isPending
+                    ? `<span title="Chờ chủ nợ xác nhận" style="font-size:1.05rem;flex-shrink:0;margin-top:1px;">⏳</span>`
+                    : `<input type="checkbox" checked data-toggle-unpaid-st="${st.id}" class="no-print" title="Bỏ tích nếu chưa trả — sẽ tự tính lại công nợ" style="width:18px;height:18px;accent-color:#16a34a;cursor:pointer;flex-shrink:0;margin:2px 0 0;" />`}
                   <div style="min-width:0;flex:1;">
                     <div class="fs-sm fw-700">
-                      ${U.escapeHTML(memberMap[st.from]?.name || "?")} <span class="text-muted fw-600">đã trả</span> ${U.escapeHTML(memberMap[st.to]?.name || "?")}
-                      <span class="badge badge-success" style="margin-left:4px;">${U.escapeHTML(st.method || "Chuyển khoản")}</span>
+                      ${U.escapeHTML(memberMap[st.from]?.name || "?")} <span class="text-muted fw-600">${isPending ? "báo đã trả" : "đã trả"}</span> ${U.escapeHTML(memberMap[st.to]?.name || "?")}
+                      <span class="badge ${isPending ? "badge-warning" : "badge-success"}" style="margin-left:4px;">${isPending ? "Chờ xác nhận" : U.escapeHTML(st.method || "Chuyển khoản")}</span>
                     </div>
                     <div class="fs-xs text-muted">${U.formatDate(st.date)}${st.note ? ` · ${U.escapeHTML(st.note)}` : ""}</div>
+                    ${isPending ? `<div class="fs-xs fw-700" style="color:var(--color-warning-600,#d97706);margin-top:2px;">Chờ ${U.escapeHTML(memberMap[st.to]?.name || "?")} xác nhận đã nhận tiền — chưa xóa nợ</div>` : ""}
                   </div>
                 </div>
                 <div class="row" style="gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
-                  <strong class="money text-pos fs-sm">${U.formatVND(st.amount)}</strong>
+                  <strong class="money ${isPending ? "text-warn" : "text-pos"} fs-sm">${U.formatVND(st.amount)}</strong>
+                  ${isPending ? `<button type="button" class="btn btn-xs btn-primary no-print" data-confirm-recv-st="${st.id}">✅ Xác nhận đã nhận</button>` : ""}
                   <button type="button" class="btn btn-xs btn-secondary no-print" data-edit-st="${st.id}" title="Sửa khoản thanh toán">✏️ Sửa</button>
                   <button type="button" class="btn-icon no-print" style="width:28px;height:28px;" data-del-st="${st.id}" title="Xóa khoản thanh toán" aria-label="Xóa">🗑️</button>
                 </div>
               </div>
-            `).join("")}
+              `;
+            }).join("")}
           </div>
         `;
       }
@@ -2245,6 +2253,22 @@ window.BillApp = (function () {
         const smd = document.getElementById("settle-method-filter");
         if (smd) smd.value = "all";
         drawSettlementsList();
+      });
+      wrap.querySelectorAll("[data-confirm-recv-st]").forEach((btn) => {
+        btn.onclick = () => {
+          const st = (group.settlements || []).find((x) => x.id === btn.dataset.confirmRecvSt);
+          if (!st) return;
+          const fm = memberMap[st.from]?.name || "?";
+          const tm = memberMap[st.to]?.name || "?";
+          S.snapshot(state);
+          st.status = "confirmed";
+          st.note = "Chủ nợ đã xác nhận nhận tiền";
+          st.confirmedAt = Date.now();
+          S.logActivity(group, "✅", `${tm} đã xác nhận nhận ${U.formatVND(st.amount)} từ ${fm}`);
+          persist();
+          render();
+          toast(`✅ Đã xác nhận nhận tiền — đã xóa nợ ${fm} → ${tm}!`, { undo: true });
+        };
       });
       wrap.querySelectorAll("[data-toggle-unpaid-st]").forEach((cb) => {
         cb.onchange = () => {
@@ -3447,7 +3471,9 @@ window.BillApp = (function () {
           </div>
 
           <div class="stack-sm">
+            <button type="button" class="btn btn-soft w-full" id="btn-open-ai">🤖 Hỏi AI về hóa đơn</button>
             <button type="button" class="btn btn-soft w-full" id="btn-open-contacts">📒 Danh bạ &amp; STK ngân hàng quen</button>
+            <button type="button" class="btn btn-soft w-full" id="btn-open-auth">👤 Tài khoản (Đăng nhập / Đăng ký)</button>
             <button type="button" class="btn btn-soft w-full" id="btn-open-cloud">☁️ Đồng bộ Cloud &amp; Lịch sử Bill (Supabase)</button>
             <button type="button" class="btn btn-primary w-full" id="btn-export-json">⬇️ Xuất bản sao lưu JSON</button>
             <label class="btn btn-secondary w-full" style="cursor:pointer;">
@@ -3500,6 +3526,15 @@ window.BillApp = (function () {
       persist();
       renderSidebar();
       toast(`Đã đổi danh tính mặc định sang "${next}" ✓`);
+    });
+
+    document.getElementById("btn-open-ai")?.addEventListener("click", () => {
+      const grp = state.groups.find((g) => g.id === state.activeGroupId) || state.groups[0] || null;
+      window.BillAI?.openChatModal(grp);
+    });
+
+    document.getElementById("btn-open-auth")?.addEventListener("click", () => {
+      window.BillCloud?.openAuthModal();
     });
 
     document.getElementById("btn-open-contacts")?.addEventListener("click", () => {

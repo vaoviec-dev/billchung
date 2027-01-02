@@ -75,12 +75,12 @@ window.BillModals = (function () {
           extraPercent: 0,
           extraAmount: 0,
           discountAmount: 0,
-          payers: [{ memberId: defaultPayerId, amount: 0 }],
+          payers: [{ memberId: "", amount: 0 }],
           splitType: "equal",
           participants: members.map((m) => m.id),
           splitData: Object.fromEntries(members.map((m) => [m.id, 1])),
           items: [
-            { id: U.uid("item"), name: "", amount: 0, memberIds: [] },
+            { id: U.uid("item"), name: "", amount: 0, memberIds: [], perPerson: true },
           ],
           note: "",
           receiptImage: "",
@@ -94,7 +94,7 @@ window.BillModals = (function () {
     }
     if (!draft.splitData) draft.splitData = {};
     if (!Array.isArray(draft.items) || !draft.items.length) {
-      draft.items = [{ id: U.uid("item"), name: "", amount: 0, memberIds: [] }];
+      draft.items = [{ id: U.uid("item"), name: "", amount: 0, memberIds: [], perPerson: true }];
     }
     if (draft.subtotal == null) draft.subtotal = draft.amount || 0;
     let multiPayerMode = draft.payers.length > 1;
@@ -102,18 +102,19 @@ window.BillModals = (function () {
     let showSmartPaste = false;
 
     const memberOptions = (selectedId) => {
+      const placeholder = `<option value="" ${!selectedId ? "selected" : ""}>-- Chọn người trả tiền --</option>`;
       const opts = members
         .map((m) => `<option value="${m.id}" ${m.id === selectedId ? "selected" : ""}>${U.escapeHTML(m.name)}</option>`)
         .join("");
       const fundOpt = group.fundEnabled
         ? `<option value="${C.FUND_ID}" ${selectedId === C.FUND_ID ? "selected" : ""}>🏦 Quỹ chung (còn ${U.formatShortVND(summary?.fundBalance || 0)})</option>`
         : "";
-      return fundOpt + opts;
+      return placeholder + fundOpt + opts;
     };
 
     function computeDraftTotalForeign() {
       const base = draft.splitType === "itemized"
-        ? draft.items.reduce((s, it) => s + (Number(it.amount) || 0), 0)
+        ? (C.computeItemizedBase ? C.computeItemizedBase(draft.items) : draft.items.reduce((s, it) => s + (Number(it.amount) || 0), 0))
         : (Number(draft.subtotal) || 0);
       const extraPct = Number(draft.extraPercent) || 0;
       const extraAmt = Number(draft.extraAmount) || 0;
@@ -182,26 +183,37 @@ window.BillModals = (function () {
             </div>
           ` : ""}
           <div class="stack-sm">
-            ${draft.items.map((it, idx) => `
+            ${draft.items.map((it, idx) => {
+              const isPerPerson = Boolean(it.perPerson);
+              const selCount = (it.memberIds || []).length;
+              const effTotal = isPerPerson ? (Number(it.amount) || 0) * selCount : (Number(it.amount) || 0);
+              return `
               <div class="item-card" data-item-idx="${idx}">
                 <div class="row" style="gap:8px;">
-                  <input class="input flex-1" style="height:36px;" data-item-field="name" data-idx="${idx}" placeholder="Tên món (VD: Lẩu hải sản, Bia...)" value="${U.escapeHTML(it.name)}" />
-                  <input class="input money" style="height:36px;width:130px;text-align:right;" inputmode="numeric" data-item-field="amount" data-idx="${idx}" placeholder="Giá tiền" value="${it.amount ? it.amount : ""}" />
+                  <input class="input flex-1" style="height:36px;" data-item-field="name" data-idx="${idx}" placeholder="Tên món (VD: Phở, Bia...)" value="${U.escapeHTML(it.name)}" />
+                  <input class="input money" style="height:36px;width:120px;text-align:right;" inputmode="numeric" data-item-field="amount" data-idx="${idx}" placeholder="Đơn giá" value="${it.amount ? it.amount : ""}" />
                   ${draft.items.length > 1 ? `<button type="button" class="btn-icon" style="width:32px;height:32px;" data-act="del-item" data-idx="${idx}" title="Xóa món">✕</button>` : ""}
                 </div>
-                <div class="chip-grid">
+                <div class="row-between mt-1" style="gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-xs ${isPerPerson ? "btn-primary" : "btn-soft"}" data-act="item-mode" data-idx="${idx}" title="Chuyển chế độ: giữ nguyên đơn giá cho từng người hoặc chia đều">
+                    ${isPerPerson ? "× Giữ đơn giá mỗi người" : "÷ Chia đều món này"}
+                  </button>
+                  <span class="fs-xs text-muted money">${isPerPerson ? `${selCount} × ${U.formatShortVND(it.amount || 0)} = <strong>${U.formatShortVND(effTotal)}</strong>` : (selCount > 0 ? `${U.formatShortVND((it.amount || 0) / selCount)}/người` : "")}</span>
+                </div>
+                <div class="chip-grid mt-1">
                   ${members.map((m) => {
                     const sel = (it.memberIds || []).includes(m.id);
                     return `<button type="button" class="chip-toggle item-mem-chip ${sel ? "selected" : ""}" style="padding:4px 9px;font-size:0.74rem;" data-act="item-member" data-idx="${idx}" data-id="${m.id}">${U.escapeHTML(m.name)}</button>`;
                   }).join("")}
                 </div>
-                ${(it.memberIds || []).length === 0 ? `<div class="fs-xs mt-1" style="color:var(--color-warning-600,#d97706);">Chưa chọn ai cho món này — chạm tên để chọn (hiện màu xanh lá)</div>` : ""}
+                ${selCount === 0 ? `<div class="fs-xs mt-1" style="color:var(--color-warning-600,#d97706);">Chưa chọn ai cho món này — chạm tên để chọn (hiện màu xanh lá)</div>` : ""}
               </div>
-            `).join("")}
+              `;
+            }).join("")}
           </div>
           <div class="row-between mt-3">
             <button type="button" class="btn btn-sm btn-secondary" data-act="add-item">＋ Thêm món</button>
-            <span class="fs-xs text-muted money">Tổng tiền món: <strong id="items-total-label">${U.formatCurrency(draft.items.reduce((s, it) => s + (Number(it.amount) || 0), 0), draft.currency)}</strong></span>
+            <span class="fs-xs text-muted money">Tổng tiền món: <strong id="items-total-label">${U.formatCurrency(C.computeItemizedBase ? C.computeItemizedBase(draft.items) : draft.items.reduce((s, it) => s + (Number(it.amount) || 0), 0), draft.currency)}</strong></span>
           </div>
         `;
       }
@@ -692,7 +704,12 @@ window.BillModals = (function () {
             else draft.participants.push(id);
             updateDynamicAreas();
           } else if (act === "add-item") {
-            draft.items.push({ id: U.uid("item"), name: "", amount: 0, memberIds: [] });
+            draft.items.push({ id: U.uid("item"), name: "", amount: 0, memberIds: [], perPerson: true });
+            updateDynamicAreas();
+          } else if (act === "item-mode") {
+            const idx = Number(btn.dataset.idx);
+            draft.items[idx].perPerson = !draft.items[idx].perPerson;
+            syncSinglePayerAmount();
             updateDynamicAreas();
           } else if (act === "del-item") {
             draft.items.splice(Number(btn.dataset.idx), 1);
@@ -705,6 +722,7 @@ window.BillModals = (function () {
             const list = draft.items[idx].memberIds || [];
             if (list.includes(id)) draft.items[idx].memberIds = list.filter((x) => x !== id);
             else draft.items[idx].memberIds = [...list, id];
+            syncSinglePayerAmount();
             updateDynamicAreas();
           } else if (act === "toggle-paste") {
             showSmartPaste = !showSmartPaste;
@@ -713,7 +731,7 @@ window.BillModals = (function () {
             const txt = document.getElementById("smart-paste-text")?.value || "";
             const parsed = U.parseBillItemsText(txt);
             if (parsed.length) {
-              draft.items = parsed.map((it) => ({ ...it, memberIds: [] }));
+              draft.items = parsed.map((it) => ({ ...it, memberIds: [], perPerson: true }));
               showSmartPaste = false;
               refreshSubtotalVisibility();
               syncSinglePayerAmount();
@@ -944,6 +962,11 @@ window.BillModals = (function () {
           window.BillApp.toast("Hãy nhập ít nhất 1 món có giá tiền > 0.");
           return;
         }
+        const missingWho = validItems.find((it) => it.perPerson && !(it.memberIds?.length));
+        if (missingWho) {
+          window.BillApp.toast(`Hãy chọn ít nhất 1 người cho món "${missingWho.name || "chưa đặt tên"}".`);
+          return;
+        }
         draft.items = validItems.map((it) => ({
           ...it,
           name: (it.name || "Món").trim(),
@@ -965,6 +988,10 @@ window.BillModals = (function () {
           return;
         }
       }
+      if (draft.payers.some((p) => !p.memberId)) {
+        window.BillApp.toast("Vui lòng chọn người trả tiền trước khi lưu hóa đơn.");
+        return;
+      }
       if (multiPayerMode) {
         const pSum = draft.payers.reduce((s, p) => s + (Number(p.amount) || 0), 0);
         if (Math.abs(totalVND - pSum) > 1) {
@@ -979,7 +1006,7 @@ window.BillModals = (function () {
       draft.amount = totalVND;
       draft.totalVND = totalVND;
       draft.subtotal = draft.splitType === "itemized"
-        ? draft.items.reduce((s, it) => s + (Number(it.amount) || 0), 0)
+        ? (C.computeItemizedBase ? C.computeItemizedBase(draft.items) : draft.items.reduce((s, it) => s + (Number(it.amount) || 0), 0))
         : (Number(draft.subtotal) || 0);
       if (!isEdit) draft.createdAt = Date.now();
 
@@ -1027,6 +1054,14 @@ window.BillModals = (function () {
         info: memo,
       });
       const bank = U.getBank(toM.bankCode);
+      const myBankCode = U.getMyBankApp ? U.getMyBankApp() : "MB";
+      const dlUrl = U.buildBankDeeplinkUrl ? U.buildBankDeeplinkUrl({
+        appCode: myBankCode,
+        toBankCode: toM.bankCode,
+        accountNo: toM.accountNo,
+        amount,
+        info: memo,
+      }) : "";
       return `
         <div class="qr-card">
           <div class="fw-800" style="color:#0f766e;">Quét mã VietQR để chuyển đúng số tiền</div>
@@ -1034,6 +1069,18 @@ window.BillModals = (function () {
           <div id="qr-offline-msg" style="display:none;padding:12px;background:#fef3c7;border-radius:10px;font-size:0.82rem;margin:10px 0;">
             Chưa tải được ảnh QR (có thể đang ngoại tuyến). Bạn vẫn có thể sao chép STK bên dưới để chuyển nhanh.
           </div>
+          ${dlUrl ? `
+            <div class="card" style="padding:10px;margin:10px 0;background:var(--color-primary-50,#f0fdfa);border:1px solid var(--color-primary-200,#99f6e4);text-align:left;">
+              <div class="fs-xs fw-700 mb-1" style="color:#0f766e;">Mở nhanh app ngân hàng của bạn để chuyển khoản:</div>
+              <div class="row" style="gap:6px;flex-wrap:wrap;">
+                <select class="select flex-1" id="st-my-bank" style="height:34px;font-size:0.78rem;min-width:130px;">
+                  ${U.VN_BANKS.map((b) => `<option value="${b.code}" ${b.code === myBankCode ? "selected" : ""}>${b.code} — ${b.name}</option>`).join("")}
+                </select>
+                <a class="btn btn-sm btn-primary" id="st-open-bank-btn" href="${dlUrl}" target="_blank" rel="noopener" style="text-decoration:none;">🏦 Chuyển ngay</a>
+              </div>
+              <div class="fs-xs text-muted mt-1" style="line-height:1.4;">Mở app ngân hàng đã chọn với STK, số tiền &amp; nội dung điền sẵn. Bạn chỉ cần xác nhận PIN/FaceID.</div>
+            </div>
+          ` : ""}
           <div class="stack-sm" style="text-align:left;margin-top:10px;">
             <div class="copy-field">
               <span>${U.escapeHTML(bank?.name || toM.bankCode)}: <strong>${U.escapeHTML(toM.accountNo)}</strong></span>
@@ -1119,6 +1166,20 @@ window.BillModals = (function () {
         editBank.onclick = () => {
           close();
           onEditMemberBank(toM);
+        };
+      }
+      const myBankSel = document.getElementById("st-my-bank");
+      const openBankBtn = document.getElementById("st-open-bank-btn");
+      if (myBankSel && openBankBtn) {
+        myBankSel.onchange = () => {
+          U.setMyBankApp(myBankSel.value);
+          openBankBtn.href = U.buildBankDeeplinkUrl({
+            appCode: myBankSel.value,
+            toBankCode: toM.bankCode,
+            accountNo: toM.accountNo,
+            amount,
+            info: memo,
+          });
         };
       }
     }

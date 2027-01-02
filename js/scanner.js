@@ -858,6 +858,7 @@ Cảm ơn quý khách & hẹn gặp lại!`;
             amount: Math.round(Number(it.amount) || 0),
             // Pre-select all members so user can easily uncheck anyone who didn't share a dish
             memberIds: [],
+            perPerson: true,
           }));
 
         if (!validItems.length) {
