@@ -2534,6 +2534,8 @@ window.BillApp = (function () {
     const negCount = members.filter((m) => (summary.balances[m.id] || 0) < 0).length;
     const zeroCount = members.filter((m) => (summary.balances[m.id] || 0) === 0).length;
     const missingBankCount = members.filter((m) => !(m.bankCode && m.accountNo)).length;
+    const existingKeys = new Set(members.map((m) => U.removeDiacritics(m.name || "").toLowerCase().trim()));
+    const availableContacts = (S.loadContacts?.() || []).filter((c) => !existingKeys.has(U.removeDiacritics(c.name || "").toLowerCase().trim()));
 
     tabEl.innerHTML = `
       <div class="row-between mb-3" style="flex-wrap:wrap;">
@@ -2546,6 +2548,18 @@ window.BillApp = (function () {
           <button type="button" class="btn btn-sm btn-primary" id="add-member-btn">＋ Thêm thành viên</button>
         </div>
       </div>
+
+      ${availableContacts.length ? `
+        <div class="card mb-3 no-print" style="padding:12px 14px;background:var(--bg-surface-muted);">
+          <div class="row-between mb-2" style="gap:8px;">
+            <span class="fs-xs fw-800 text-muted">📒 THÊM NHANH TỪ DANH BẠ ĐÃ LƯU (${availableContacts.length})</span>
+            ${availableContacts.length > 1 ? `<button type="button" class="btn btn-xs btn-soft" id="mem-add-all-contacts">＋ Thêm tất cả</button>` : ""}
+          </div>
+          <div class="row-wrap" style="gap:6px;">
+            ${availableContacts.map((c) => `<button type="button" class="quick-pill" data-quick-add-ct="${c.id}">${c.bankCode && c.accountNo ? "🏦 " : "＋ "}${U.escapeHTML(c.name)}</button>`).join("")}
+          </div>
+        </div>
+      ` : ""}
 
       <div class="compact-filter-bar mb-3 no-print">
         <input class="input" id="member-search-input" type="search" placeholder="🔎 Tìm tên thành viên..." value="${U.escapeHTML(ui.memberSearch)}" style="width:210px;height:34px;font-size:0.82rem;" />
@@ -2686,18 +2700,61 @@ window.BillApp = (function () {
       });
     };
 
+    tabEl.querySelectorAll("[data-quick-add-ct]").forEach((btn) => {
+      btn.onclick = () => {
+        const ct = availableContacts.find((c) => c.id === btn.dataset.quickAddCt);
+        if (!ct) return;
+        S.snapshot(state);
+        const newMem = {
+          id: U.uid("m"),
+          name: ct.name,
+          color: ct.color || U.AVATAR_COLORS[group.members.length % U.AVATAR_COLORS.length],
+          avatarEmoji: ct.avatarEmoji || "",
+          avatarImage: ct.avatarImage || "",
+          bankCode: ct.bankCode || "",
+          accountNo: ct.accountNo || "",
+          accountName: ct.accountName || "",
+        };
+        group.members.push(newMem);
+        S.logActivity(group, "👤", `Thêm nhanh từ danh bạ: ${newMem.name}`);
+        persist();
+        render();
+        toast(`Đã thêm ${newMem.name} từ Danh bạ ✓`, { undo: true });
+      };
+    });
+    document.getElementById("mem-add-all-contacts")?.addEventListener("click", () => {
+      if (!availableContacts.length) return;
+      S.snapshot(state);
+      availableContacts.forEach((ct, i) => {
+        group.members.push({
+          id: U.uid("m"),
+          name: ct.name,
+          color: ct.color || U.AVATAR_COLORS[(group.members.length + i) % U.AVATAR_COLORS.length],
+          avatarEmoji: ct.avatarEmoji || "",
+          avatarImage: ct.avatarImage || "",
+          bankCode: ct.bankCode || "",
+          accountNo: ct.accountNo || "",
+          accountName: ct.accountName || "",
+        });
+      });
+      S.logActivity(group, "👥", `Thêm ${availableContacts.length} thành viên từ Danh bạ`);
+      persist();
+      render();
+      toast(`Đã thêm ${availableContacts.length} thành viên từ Danh bạ ✓`, { undo: true });
+    });
+
     document.getElementById("add-member-btn")?.addEventListener("click", () => openMemberEditor(group, null));
     document.getElementById("mem-load-demo-btn")?.addEventListener("click", () => {
       openConfirmModal({
-        title: "Nạp nhóm mẫu Thằng nào trả??",
-        message: "Toàn bộ dữ liệu hiện tại sẽ được thay bằng nhóm Thằng nào trả? gồm 6 thành viên (Trung, Tài, Sơn, Ý, Huy, Huân) đã điền sẵn ngân hàng & STK VietQR.",
+        title: "Nạp nhóm mẫu \"Thằng nào trả?\"?",
+        message: "Toàn bộ dữ liệu hiện tại sẽ được thay bằng nhóm Thằng nào trả? (chưa có thành viên nào) và lưu sẵn 6 STK (Trung, Tài, Sơn, Ý, Huy, Huân) vào Danh bạ để bạn thêm thủ công.",
         confirmLabel: "Nạp dữ liệu mẫu",
         onConfirm: () => {
           S.snapshot(state);
           state = S.resetToDemo();
           applyTheme(state.theme);
           render();
-          toast("Đã nạp nhóm Thằng nào trả? (6 thành viên + STK) ✓", { undo: true });
+          toast("Đã nạp nhóm Thằng nào trả? · Chọn thêm từ Danh bạ nhé ✓", { undo: true });
         },
       });
     });
@@ -3468,14 +3525,14 @@ window.BillApp = (function () {
     document.getElementById("btn-reset-demo").onclick = () => {
       openConfirmModal({
         title: "Khôi phục dữ liệu mẫu?",
-        message: "Toàn bộ dữ liệu hiện tại sẽ được thay bằng nhóm Thằng nào trả? gồm 6 thành viên (Trung, Tài, Sơn, Ý, Huy, Huân) kèm ngân hàng & STK VietQR.",
+        message: "Toàn bộ dữ liệu hiện tại sẽ được thay bằng nhóm Thằng nào trả? (chưa có thành viên nào) và lưu sẵn 6 STK (Trung, Tài, Sơn, Ý, Huy, Huân) vào Danh bạ.",
         confirmLabel: "Khôi phục mẫu",
         onConfirm: () => {
           S.snapshot(state);
           state = S.resetToDemo();
           applyTheme(state.theme);
           render();
-          toast("Đã nạp nhóm Thằng nào trả? (6 thành viên + STK) ✓", { undo: true });
+          toast("Đã nạp nhóm Thằng nào trả? · Thêm thành viên từ Danh bạ nhé ✓", { undo: true });
         },
       });
     };

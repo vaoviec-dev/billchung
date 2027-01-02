@@ -1011,7 +1011,7 @@
       state = S.resetToDemo();
       applyTheme();
       render();
-      toast("Đã nạp nhóm Thằng nào trả? (6 thành viên kèm STK VietQR)!");
+      toast("Đã nạp nhóm Thằng nào trả? (0 thành viên · đã lưu sẵn 6 STK vào Danh bạ)!");
     });
   }
 
@@ -2314,7 +2314,7 @@
         <input type="file" accept=".json,application/json" id="m-restore-input" style="display:none;" />
         <button type="button" class="m-menu-item" id="m-act-demo">
           <span class="m-menu-ico">🔄</span>
-          <div class="m-menu-text flex-1"><strong>Nạp lại dữ liệu mẫu</strong><span>Thằng nào trả? (6 thành viên kèm ngân hàng &amp; STK)</span></div>
+          <div class="m-menu-text flex-1"><strong>Nạp lại dữ liệu mẫu</strong><span>Thằng nào trả? (0 thành viên · lưu sẵn 6 STK)</span></div>
           <span class="text-muted">›</span>
         </button>
         <button type="button" class="m-menu-item" id="m-act-wipe">
@@ -2435,7 +2435,7 @@
     body.querySelector("#m-act-demo")?.addEventListener("click", () => {
       openConfirmSheet({
         title: "Nạp lại dữ liệu mẫu?",
-        message: "Dữ liệu hiện tại sẽ được thay thế bằng nhóm mặc định Thằng nào trả? (Trung, Tài, Sơn, Ý, Huy, Huân kèm STK VietQR — có thể bấm Hoàn tác ngay sau đó).",
+        message: "Dữ liệu hiện tại sẽ được thay thế bằng nhóm mặc định Thằng nào trả? (chưa có thành viên nào) và lưu sẵn 6 STK (Trung, Tài, Sơn, Ý, Huy, Huân) vào Danh bạ để bạn thêm thủ công.",
         confirmLabel: "Nạp dữ liệu mẫu",
         onConfirm: () => {
           S.snapshot(state);
@@ -2444,7 +2444,7 @@
           ui.tab = "more";
           ui.subview = "members";
           render();
-          toast("Đã nạp nhóm Thằng nào trả? (6 thành viên + STK)!", { onUndo: undoLastAction });
+          toast("Đã nạp nhóm Thằng nào trả? · Chọn thêm từ Danh bạ ở trên nhé!", { onUndo: undoLastAction });
         },
       });
     });
@@ -2763,14 +2763,29 @@
       return true;
     });
 
+    const existingKeys = new Set(group.members.map((m) => normName(m.name)));
+    const availableContacts = (S.loadContacts?.() || []).filter((c) => !existingKeys.has(normName(c.name)));
+
     body.innerHTML = `
       ${backBtnHtml()}
       ${renderGroupStrip()}
 
       <div class="stack-sm mb-3">
         <button type="button" class="btn btn-primary btn-block" id="m-add-member">＋ Thêm thành viên mới</button>
-        <button type="button" class="btn btn-soft btn-block" id="m-mem-load-demo">🔄 Nạp dữ liệu mẫu (Thằng nào trả? · 6 người)</button>
+        <button type="button" class="btn btn-soft btn-block" id="m-mem-load-demo">🔄 Nạp dữ liệu mẫu (Thằng nào trả?)</button>
       </div>
+
+      ${availableContacts.length ? `
+        <div class="m-card" style="padding:12px 14px;margin-bottom:12px;">
+          <div class="row-between mb-2" style="gap:8px;">
+            <span class="fs-xs fw-800 text-muted">📒 THÊM NHANH TỪ DANH BẠ (${availableContacts.length})</span>
+            ${availableContacts.length > 1 ? `<button type="button" class="btn btn-xs btn-soft" id="m-add-all-contacts">＋ Thêm tất cả</button>` : ""}
+          </div>
+          <div class="row-wrap" style="gap:6px;">
+            ${availableContacts.map((c) => `<button type="button" class="quick-pill" data-quick-add-ct="${c.id}">${c.bankCode && c.accountNo ? "🏦 " : "＋ "}${U.escapeHTML(c.name)}</button>`).join("")}
+          </div>
+        </div>
+      ` : ""}
 
       <div class="m-filter-row" id="m-member-filter-pills">
         ${memberFilterPills.map((p) => `
@@ -2850,10 +2865,55 @@
       });
     });
 
+    body.querySelectorAll("[data-quick-add-ct]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const ct = availableContacts.find((c) => c.id === btn.dataset.quickAddCt);
+        if (!ct) return;
+        S.snapshot(state);
+        const newMem = {
+          id: U.uid("m"),
+          name: ct.name,
+          color: ct.color || U.AVATAR_COLORS[group.members.length % U.AVATAR_COLORS.length],
+          bankCode: ct.bankCode || "",
+          accountNo: ct.accountNo || "",
+          accountName: ct.accountName || "",
+        };
+        if (ct.avatarEmoji) newMem.avatarEmoji = ct.avatarEmoji;
+        if (isSafeImage(ct.avatarImage)) newMem.avatarImage = ct.avatarImage;
+        group.members.push(newMem);
+        S.logActivity(group, "👤", `Thêm nhanh từ danh bạ: ${newMem.name}`);
+        persist();
+        render();
+        toast(`Đã thêm ${newMem.name} từ Danh bạ ✓`);
+      });
+    });
+
+    body.querySelector("#m-add-all-contacts")?.addEventListener("click", () => {
+      if (!availableContacts.length) return;
+      S.snapshot(state);
+      availableContacts.forEach((ct, i) => {
+        const newMem = {
+          id: U.uid("m"),
+          name: ct.name,
+          color: ct.color || U.AVATAR_COLORS[(group.members.length + i) % U.AVATAR_COLORS.length],
+          bankCode: ct.bankCode || "",
+          accountNo: ct.accountNo || "",
+          accountName: ct.accountName || "",
+        };
+        if (ct.avatarEmoji) newMem.avatarEmoji = ct.avatarEmoji;
+        if (isSafeImage(ct.avatarImage)) newMem.avatarImage = ct.avatarImage;
+        group.members.push(newMem);
+      });
+      S.logActivity(group, "👥", `Thêm ${availableContacts.length} thành viên từ Danh bạ`);
+      persist();
+      render();
+      toast(`Đã thêm ${availableContacts.length} thành viên từ Danh bạ ✓`, { onUndo: undoLastAction });
+    });
+
     body.querySelector("#m-mem-load-demo")?.addEventListener("click", () => {
       openConfirmSheet({
-        title: "Nạp nhóm mẫu Thằng nào trả??",
-        message: "Dữ liệu hiện tại sẽ được thay bằng nhóm Thằng nào trả? với 6 thành viên (Trung, Tài, Sơn, Ý, Huy, Huân) đã điền sẵn ngân hàng & STK VietQR (có thể Hoàn tác).",
+        title: "Nạp nhóm mẫu \"Thằng nào trả?\"?",
+        message: "Dữ liệu hiện tại sẽ được thay bằng nhóm Thằng nào trả? (chưa có thành viên nào) và lưu sẵn 6 STK (Trung, Tài, Sơn, Ý, Huy, Huân) vào Danh bạ để bạn thêm thủ công.",
         confirmLabel: "Nạp dữ liệu mẫu",
         onConfirm: () => {
           S.snapshot(state);
@@ -2862,7 +2922,7 @@
           ui.tab = "more";
           ui.subview = "members";
           render();
-          toast("Đã nạp nhóm Thằng nào trả? (6 thành viên + STK)!", { onUndo: undoLastAction });
+          toast("Đã nạp nhóm Thằng nào trả? · Thêm thành viên từ Danh bạ ở trên!", { onUndo: undoLastAction });
         },
       });
     });

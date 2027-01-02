@@ -17,33 +17,35 @@ window.BillStore = (function () {
     return `${y}-${m}-${day}`;
   }
 
+  const DEMO_CONTACTS = [
+    { name: "Trung", color: "#0f766e", bankCode: "TCB", accountNo: "99999967899", accountName: "" },
+    { name: "Tài", color: "#2563eb", bankCode: "VCB", accountNo: "1044009778", accountName: "" },
+    { name: "Sơn", color: "#7c3aed", bankCode: "BIDV", accountNo: "63510000762848", accountName: "" },
+    { name: "Ý", color: "#db2777", bankCode: "CIMB", accountNo: "00336502032202", accountName: "" },
+    { name: "Huy", color: "#ea580c", bankCode: "TCB", accountNo: "3664337910", accountName: "" },
+    { name: "Huân", color: "#059669", bankCode: "TCB", accountNo: "612188889999", accountName: "" },
+  ];
+
   function createDemoState() {
     const sample = {
       id: "grp_mau",
       name: "Thằng nào trả?",
       emoji: "🍻",
       color: "#0f766e",
-      description: "Nhóm mặc định 6 thành viên đã điền sẵn ngân hàng & STK VietQR",
+      description: "Nhóm mẫu — thêm nhanh thành viên từ Danh bạ & STK đã lưu",
       currency: "VND",
       budget: 0,
       archived: false,
       createdAt: Date.now(),
       fundEnabled: false,
       fundTargetPerMember: 0,
-      fundHolderId: "m_trung",
-      members: [
-        { id: "m_trung", name: "Trung", color: "#0f766e", bankCode: "TCB", accountNo: "99999967899", accountName: "" },
-        { id: "m_tai", name: "Tài", color: "#2563eb", bankCode: "VCB", accountNo: "1044009778", accountName: "" },
-        { id: "m_son", name: "Sơn", color: "#7c3aed", bankCode: "BIDV", accountNo: "63510000762848", accountName: "" },
-        { id: "m_y", name: "Ý", color: "#db2777", bankCode: "CIMB", accountNo: "00336502032202", accountName: "" },
-        { id: "m_huy", name: "Huy", color: "#ea580c", bankCode: "TCB", accountNo: "3664337910", accountName: "" },
-        { id: "m_huan", name: "Huân", color: "#059669", bankCode: "TCB", accountNo: "612188889999", accountName: "" },
-      ],
+      fundHolderId: "",
+      members: [],
       fundContributions: [],
       expenses: [],
       settlements: [],
       activity: [
-        { id: "act_m1", icon: "👥", text: "Đã nạp nhóm Thằng nào trả? với 6 thành viên kèm STK VietQR", ts: Date.now() },
+        { id: "act_m1", icon: "👥", text: "Đã nạp nhóm Thằng nào trả? (0 thành viên) & lưu sẵn 6 STK vào Danh bạ", ts: Date.now() },
       ],
     };
 
@@ -54,7 +56,7 @@ window.BillStore = (function () {
       activeGroupId: sample.id,
       activeTab: "members",
       debtMode: "simplified",
-      currentUserName: "Trung",
+      currentUserName: "",
       groups: [sample],
     };
   }
@@ -230,6 +232,7 @@ window.BillStore = (function () {
     const demo = createDemoState();
     demo.theme = document.documentElement.getAttribute("data-theme") || "light";
     save(demo);
+    DEMO_CONTACTS.forEach((c) => upsertContact(c));
     syncContactsFromGroups(demo.groups);
     return demo;
   }
