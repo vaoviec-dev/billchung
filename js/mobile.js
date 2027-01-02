@@ -2560,13 +2560,16 @@
             const refund = summary.fundRefundShares?.[m.id] || 0;
             const pct = target > 0 ? Math.min(100, Math.round((paid / target) * 100)) : (paid > 0 ? 100 : 0);
             return `
-              <div style="padding:9px 0;border-bottom:1px solid var(--border-subtle);" class="m-fund-mem">
+              <div style="padding:9px 0;border-bottom:1px solid var(--border-subtle);cursor:pointer;" class="m-fund-mem" data-fund-pick="${m.id}" role="button" tabindex="0">
                 <div class="row-between" style="margin-bottom:4px;gap:8px;">
                   <div class="row" style="gap:8px;min-width:0;">
                     ${U.renderAvatarHTML(m, { sizeClass: "avatar-sm", extraStyle: "border:none;width:24px;height:24px;flex-shrink:0;" })}
                     <strong class="fs-sm truncate">${U.escapeHTML(m.name)}</strong>
                   </div>
-                  <span class="money fs-xs" style="flex-shrink:0;"><strong>${U.formatVND(paid)}</strong>${target > 0 ? ` / ${U.formatShortVND(target)}` : ""}</span>
+                  <div class="row" style="gap:6px;flex-shrink:0;">
+                    <span class="money fs-xs"><strong>${U.formatVND(paid)}</strong>${target > 0 ? ` / ${U.formatShortVND(target)}` : ""}</span>
+                    <span class="badge badge-primary" style="font-size:0.65rem;padding:2px 6px;">＋ Đóng</span>
+                  </div>
                 </div>
                 ${target > 0 ? `<div class="budget-bar" style="margin-bottom:4px;"><div class="budget-bar-fill" style="width:${pct}%;"></div></div>` : ""}
                 ${refund > 0 ? `<div class="fs-xs text-pos money">Hoàn quỹ dự kiến: +${U.formatVND(refund)}</div>` : ""}
@@ -2685,6 +2688,23 @@
         persist();
         render();
         toast("Đã lưu khoản đóng quỹ!");
+      });
+    });
+
+    body.querySelectorAll("[data-fund-pick]").forEach((row) => {
+      row.addEventListener("click", () => {
+        const mid = row.dataset.fundPick;
+        const paid = summary.fundByMember[mid] || 0;
+        const remain = target > paid ? target - paid : 0;
+        M.openFundModal(group, (contrib) => {
+          S.snapshot(state);
+          if (!group.fundContributions) group.fundContributions = [];
+          group.fundContributions.unshift(contrib);
+          S.logActivity(group, "🏦", `${memberMap[contrib.memberId]?.name || "?"} đóng quỹ ${U.formatVND(contrib.amount)}`);
+          persist();
+          render();
+          toast(`Đã lưu khoản đóng quỹ của ${memberMap[contrib.memberId]?.name || ""}!`);
+        }, null, { defaultMemberId: mid, defaultAmount: remain > 0 ? remain : undefined });
       });
     });
 

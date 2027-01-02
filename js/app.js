@@ -2409,16 +2409,17 @@ window.BillApp = (function () {
         const pct = target > 0 ? Math.min(100, Math.round((contributed / target) * 100)) : (contributed > 0 ? 100 : 0);
         const ok = target > 0 ? contributed >= target : contributed > 0;
         return `
-          <div style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--radius-sm);background:var(--bg-surface-muted);">
+          <div data-fund-pick="${m.id}" role="button" tabindex="0" title="Bấm để ghi nhận đóng quỹ cho ${U.escapeHTML(m.name)}" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--radius-sm);background:var(--bg-surface-muted);cursor:pointer;">
             <div class="row-between" style="flex-wrap:wrap;gap:8px;">
               <div class="row" style="gap:8px;">
                 ${U.renderAvatarHTML(m, { sizeClass: "avatar-sm", extraStyle: "border:none;" })}
                 <span class="fw-700 fs-sm">${U.escapeHTML(m.name)}</span>
                 ${ok ? `<span class="badge badge-success">✓ Đã đủ</span>` : `<span class="badge badge-warning">Thiếu ${U.formatVND(Math.max(0, target - contributed))}</span>`}
               </div>
-              <div class="row-wrap fs-xs">
+              <div class="row-wrap fs-xs" style="align-items:center;">
                 <span class="money">Đã đóng: <strong>${U.formatVND(contributed)}</strong>${target > 0 ? ` / ${U.formatVND(target)}` : ""}</span>
                 ${summary.fundBalance > 0 ? `<span class="badge badge-primary money">Hoàn dư dự kiến: ${U.formatVND(refund)}</span>` : ""}
+                <span class="badge" style="background:var(--bg-surface);border:1px solid var(--border-subtle);">＋ Đóng quỹ</span>
               </div>
             </div>
             <div class="budget-bar">
@@ -2427,6 +2428,21 @@ window.BillApp = (function () {
           </div>
         `;
       }).join("");
+      wrap.querySelectorAll("[data-fund-pick]").forEach((row) => {
+        row.onclick = () => {
+          const mid = row.dataset.fundPick;
+          const contributed = summary.fundByMember[mid] || 0;
+          const remain = target > contributed ? target - contributed : 0;
+          M.openFundModal(group, (fc) => {
+            group.fundContributions = group.fundContributions || [];
+            group.fundContributions.unshift(fc);
+            S.logActivity(group, "🏦", `${memberMap[fc.memberId]?.name || "?"} đóng quỹ ${U.formatVND(fc.amount)}`);
+            persist();
+            render();
+            toast(`Đã ghi nhận ${memberMap[fc.memberId]?.name || ""} đóng quỹ ✓`);
+          }, null, { defaultMemberId: mid, defaultAmount: remain > 0 ? remain : undefined });
+        };
+      });
     };
 
     const drawFundContribs = () => {

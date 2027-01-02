@@ -1660,15 +1660,18 @@ window.BillModals = (function () {
   /* ------------------------------------------------------------------------
      5. FUND CONTRIBUTION MODAL (Add / Edit)
      ------------------------------------------------------------------------ */
-  function openFundModal(group, onSave, existingContribution = null) {
+  function openFundModal(group, onSave, existingContribution = null, opts = {}) {
     const isEdit = Boolean(existingContribution);
-    const selMemberId = existingContribution?.memberId || group.members[0]?.id || "";
-    const initAmount = isEdit ? existingContribution.amount : (group.fundTargetPerMember || 500000);
+    const selMemberId = existingContribution?.memberId || opts.defaultMemberId || group.members[0]?.id || "";
+    const selMember = group.members.find((m) => m.id === selMemberId);
+    const initAmount = isEdit
+      ? existingContribution.amount
+      : (opts.defaultAmount > 0 ? opts.defaultAmount : (group.fundTargetPerMember || 500000));
     const initDate = existingContribution?.date || U.todayISO();
     const initNote = existingContribution?.note || "";
     const html = `
       <div class="modal-head">
-        <h2>${isEdit ? "✏️ Sửa khoản đóng quỹ" : "🏦 Ghi nhận đóng quỹ nhóm"}</h2>
+        <h2>${isEdit ? "✏️ Sửa khoản đóng quỹ" : (opts.defaultMemberId && selMember ? `🏦 Đóng quỹ · ${U.escapeHTML(selMember.name)}` : "🏦 Ghi nhận đóng quỹ nhóm")}</h2>
         <button type="button" class="btn-icon" data-modal-close>✕</button>
       </div>
       <div class="modal-body">
