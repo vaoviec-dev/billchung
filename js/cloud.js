@@ -531,6 +531,92 @@ window.BillCloud = (function () {
     saveSession(null);
   }
 
+  function getCurrentUser() {
+    const sess = loadSession();
+    return sess && sess.user && sess.user.id ? sess.user : null;
+  }
+
+  function maskEmail(email) {
+    const s = String(email || "").trim();
+    const at = s.indexOf("@");
+    if (at <= 1) return s || "tài khoản đã liên kết";
+    const local = s.slice(0, at);
+    const domain = s.slice(at + 1);
+    const keep = Math.min(2, local.length);
+    return `${local.slice(0, keep)}***@${domain}`;
+  }
+
+  function isMemberMine(member) {
+    const user = getCurrentUser();
+    if (!user || !member) return false;
+    if (member.authUserId && member.authUserId === user.id) return true;
+    if (!member.authUserId && member.authEmail && user.email && member.authEmail.toLowerCase() === user.email.toLowerCase()) return true;
+    return false;
+  }
+
+  function isMemberBound(member) {
+    return Boolean(member && (member.authUserId || member.authEmail));
+  }
+
+  function getBoundMemberInGroup(group, user = getCurrentUser()) {
+    if (!group || !user) return null;
+    return (group.members || []).find((m) =>
+      (m.authUserId && m.authUserId === user.id) ||
+      (!m.authUserId && m.authEmail && user.email && m.authEmail.toLowerCase() === user.email.toLowerCase())
+    ) || null;
+  }
+
+  function canBindMember(group, member, user = getCurrentUser()) {
+    if (!group || !member || !user) return { ok: false, reason: "Hãy đăng nhập trước." };
+    if (isMemberMine(member)) return { ok: false, reason: "Đây đã là tài khoản của bạn." };
+    if (isMemberBound(member)) {
+      return { ok: false, reason: `Đã liên kết với ${maskEmail(member.authEmail)}` };
+    }
+    const existingMine = getBoundMemberInGroup(group, user);
+    if (existingMine && existingMine.id !== member.id) {
+      return { ok: false, reason: `Tài khoản này đã liên kết với "${existingMine.name}".` };
+    }
+    return { ok: true, reason: "" };
+  }
+
+  function bindMemberToUser(group, member, user = getCurrentUser()) {
+    const check = canBindMember(group, member, user);
+    if (!check.ok) return check;
+    member.authUserId = user.id;
+    member.authEmail = user.email || "";
+    member.authBoundAt = Date.now();
+    return { ok: true, reason: "" };
+  }
+
+  function unbindMember(member, user = getCurrentUser()) {
+    if (!member || !user) return { ok: false, reason: "Hãy đăng nhập đúng tài khoản để hủy liên kết." };
+    if (!isMemberMine(member)) return { ok: false, reason: "Chỉ chủ tài khoản mới được hủy liên kết thành viên này." };
+    delete member.authUserId;
+    delete member.authEmail;
+    delete member.authBoundAt;
+    return { ok: true, reason: "" };
+  }
+
+  /**
+   * Strict authorization check for confirming receipt of money (Xác nhận đã nhận).
+   * Nobody can spoof identity by switching "Tôi là ai?" — only the logged-in account
+   * bound to the creditor member may confirm!
+   */
+  function canConfirmReceipt(creditorMember) {
+    const name = creditorMember?.name || "chủ nợ";
+    const user = getCurrentUser();
+    if (!user) {
+      return { ok: false, reason: `Cần đăng nhập tài khoản của ${name} để xác nhận` };
+    }
+    if (!isMemberBound(creditorMember)) {
+      return { ok: false, reason: `${name} chưa liên kết tài khoản đăng nhập (vào tab Thành viên để liên kết)` };
+    }
+    if (isMemberMine(creditorMember)) {
+      return { ok: true, reason: "" };
+    }
+    return { ok: false, reason: `Chỉ tài khoản của ${name} (${maskEmail(creditorMember.authEmail)}) mới được xác nhận` };
+  }
+
   function stopRoomAutoPull() {
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
   }
@@ -584,7 +670,8 @@ window.BillCloud = (function () {
                 <div class="card" style="background:var(--bg-surface-muted);text-align:center;">
                   <div style="font-size:2rem;">✅</div>
                   <div class="fw-800 mt-1">${U.escapeHTML(current.user?.email || "Đã đăng nhập")}</div>
-                  <div class="fs-xs text-muted mt-1">Đang đăng nhập Supabase Auth</div>
+                  <div class="fs-xs text-muted mt-1">Đang đăng nhập Supabase Auth · ID: <code>${U.escapeHTML(String(current.user?.id || "").slice(0, 8))}</code></div>
+                  <div class="fs-xs mt-2" style="color:var(--color-primary-700);line-height:1.4;">Vào mục <strong>Thành viên</strong> và bấm <strong>“🔗 Liên kết là tôi”</strong> trên đúng tên của bạn để tự xác nhận khi nhận tiền. Mỗi tài khoản chỉ liên kết 1 thành viên / nhóm.</div>
                 </div>
                 <button type="button" class="btn btn-danger-soft w-full" id="auth-logout-btn">Đăng xuất</button>
               ` : `
@@ -680,6 +767,15 @@ window.BillCloud = (function () {
     signInWithOAuth,
     consumeOAuthHash,
     signOut,
+    getCurrentUser,
+    maskEmail,
+    isMemberMine,
+    isMemberBound,
+    getBoundMemberInGroup,
+    canBindMember,
+    bindMemberToUser,
+    unbindMember,
+    canConfirmReceipt,
     startRoomAutoPull,
     stopRoomAutoPull,
     openAuthModal,

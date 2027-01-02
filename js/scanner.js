@@ -168,8 +168,9 @@ window.BillScanner = (function () {
   }
 
   /**
-   * Smart Vietnamese receipt text parser.
-   * Returns { title, date, category, items, extraPercent, extraAmount, discountAmount, printedTotal, rawText }
+   * Strict Vietnamese receipt text parser.
+   * ONLY extracts: title (tên quán), items [{ id, name, qty, amount }], printedTotal (tổng tiền bill).
+   * Intentionally discards date, address, phone, cashier, table, tax/VAT, discounts, notes & raw text.
    */
   function parseReceiptText(rawText) {
     const lines = String(rawText || "")
@@ -177,17 +178,13 @@ window.BillScanner = (function () {
       .map((l) => l.replace(/\t+/g, " ").replace(/\s{2,}/g, " ").trim())
       .filter((l) => l.length >= 2);
 
-    const NOISE_RE = /(hoa don|phieu tinh tien|phieu thanh toan|bien lai|receipt|invoice|ban\s*:|so ban|thu ngan|cashier|nhan vien|khach hang|dien thoai|hotline|sdt|tel|mst|ma so thue|dia chi|address|wifi|pass|mat khau|cam on|hen gap lai|thank you|quy khach|gio vao|gio ra|so phieu|ma hd|in luc|website|facebook|zalo|ngan hang|stk|vietqr|chuyen khoan|so luong|don gia|thanh tien|ten hang|mat hang|dvt)/i;
-    const SUBTOTAL_RE = /^(tam tinh|cong tien hang|tien hang|tong tien hang|sub\s*total|subtotal|tong mon|cong)\b/i;
+    const NOISE_RE = /(hoa don|phieu tinh tien|phieu thanh toan|bien lai|receipt|invoice|ban\s*:|so ban|thu ngan|cashier|nhan vien|khach hang|dien thoai|hotline|sdt|tel|mst|ma so thue|dia chi|address|wifi|pass|mat khau|cam on|hen gap lai|thank you|quy khach|gio vao|gio ra|so phieu|ma hd|in luc|website|facebook|zalo|ngan hang|stk|vietqr|chuyen khoan|so luong|don gia|thanh tien|ten hang|mat hang|dvt|ngay\s*:|date\s*:)/i;
+    const SKIP_LINE_RE = /^(tam tinh|cong tien hang|tien hang|tong tien hang|sub\s*total|subtotal|tong mon|cong|vat|gtgt|thue|tax|phi phuc vu|service|tip|phu thu|phi ship|giao hang|delivery|giam gia|chiet khau|khuyen mai|voucher|coupon|discount|km)\b/i;
     const TOTAL_RE = /\b(tong cong|tong thanh toan|tong tien|thanh toan|phai thanh toan|khach phai tra|can thanh toan|grand total|total)\b/i;
     const TENDER_RE = /\b(tien khach dua|khach dua|tien mat|tien thua|tra lai|change|cash|chuyen khoan|the|card)\b/i;
-    const VAT_RE = /\b(vat|gtgt|thue|tax)\b/i;
-    const FEE_RE = /\b(phi phuc vu|service|tip|phu thu|phi ship|giao hang|delivery)\b/i;
-    const DISC_RE = /\b(giam gia|chiet khau|khuyen mai|voucher|coupon|discount|km)\b/i;
 
     // Matches a single Vietnamese price token (NEVER greedily merges adjacent columns!)
     const singleMoneyRe = /[-−]?(?:\d{1,3}(?:[.,]\d{3})+|\d{4,}|\d{1,3}(?:[.,]\d{1,2})?\s*(?:k|tr|trieu|m))(?:\s*(?:đ|vnd|d))?(?=\s*[*#.:|,;]*$|\s)/gi;
-    const pctRe = /(\d{1,2}(?:[.,]\d)?)\s*%/;
 
     function extractAllPrices(str) {
       const cleaned = str.replace(/(?<![.,\d])(\d{1,3})\s+(\d{3})(?![.,\d])/g, "$1.$2");
@@ -201,11 +198,32 @@ window.BillScanner = (function () {
       return { found, cleaned };
     }
 
+    function extractQtyAndName(rawName) {
+      let name = String(rawName || "")
+        .replace(/^(\d+[.)]\s+)/, "")
+        .replace(/\s+\d+\s*[x×*]\s*[\d.,]+\s*$/i, "")
+        .replace(/\s+[-–—:=]+\s*$/, "")
+        .trim();
+      let qty = 1;
+
+      // Pattern 1: parenthesized qty e.g. "Bia Tiger Bạc (10 lon)" or "Bò Mỹ (2 phần)"
+      const mParen = name.match(/\(\s*(\d{1,3})\s*(?:lon|ly|chai|phan|to|dia|cai|suat|goi|hop|dia|chen|bat|coc|x|×)?\s*\)\s*$/i);
+      if (mParen) {
+        qty = Math.max(1, parseInt(mParen[1], 10) || 1);
+        name = name.slice(0, mParen.index).trim();
+      } else {
+        // Pattern 2: leading "2x Tên món" or "2 x Tên món"
+        const mLead = name.match(/^(\d{1,3})\s*[x×*]\s+(.+)$/i);
+        if (mLead) {
+          qty = Math.max(1, parseInt(mLead[1], 10) || 1);
+          name = mLead[2].trim();
+        }
+      }
+      return { name: name.slice(0, 80), qty };
+    }
+
     let title = "";
     const items = [];
-    let extraPercent = 0;
-    let extraAmount = 0;
-    let discountAmount = 0;
     let printedTotal = 0;
     let pendingName = "";
     let pendingTotal = false;
@@ -231,7 +249,7 @@ window.BillScanner = (function () {
       }
 
       // First clean store name near the top
-      if (!title && !NOISE_RE.test(norm) && !/\d{5,}/.test(line) && prices.length === 0) {
+      if (!title && !NOISE_RE.test(norm) && !SKIP_LINE_RE.test(norm) && !/\d{5,}/.test(line) && prices.length === 0) {
         const cleanTitle = line.replace(/^[\-*•#=+.\s]+|[\-*•#=+.\s]+$/g, "").trim();
         if (cleanTitle.length >= 3 && cleanTitle.length <= 60 && /[a-zA-ZÀ-ỹ]/.test(cleanTitle)) {
           title = cleanTitle;
@@ -241,46 +259,28 @@ window.BillScanner = (function () {
 
       if (TENDER_RE.test(norm)) { pendingName = ""; pendingTotal = false; continue; }
 
-      if (VAT_RE.test(norm)) {
-        pendingName = ""; pendingTotal = false;
-        const mPct = line.match(pctRe);
-        if (mPct) {
-          const pctVal = parseFloat(mPct[1].replace(",", ".")) || 0;
-          if (pctVal > 0 && pctVal <= 30) { extraPercent = pctVal; continue; }
-        }
-        if (amt > 0) { extraAmount += amt; continue; }
-      }
-
-      if (FEE_RE.test(norm)) {
-        pendingName = ""; pendingTotal = false;
-        if (amt > 0) { extraAmount += amt; continue; }
-      }
-
-      if (DISC_RE.test(norm)) {
-        pendingName = ""; pendingTotal = false;
-        if (amt > 0) { discountAmount += amt; continue; }
-      }
-
-      if (TOTAL_RE.test(norm) && !SUBTOTAL_RE.test(norm)) {
+      if (TOTAL_RE.test(norm) && !SKIP_LINE_RE.test(norm)) {
         pendingName = "";
         if (amt > 0) printedTotal = Math.max(printedTotal, amt);
         else pendingTotal = true;
         continue;
       }
 
-      if (SUBTOTAL_RE.test(norm) || NOISE_RE.test(norm)) {
+      // Strictly discard VAT, fees, discounts, subtotals, headers, dates, phone numbers, addresses, etc.
+      if (SKIP_LINE_RE.test(norm) || NOISE_RE.test(norm)) {
         pendingName = ""; pendingTotal = false;
         continue;
       }
 
       // Case A: Numeric-only line carrying Qty / UnitPrice / LineTotal for previous item name
       if (amt > 0 && !/[a-zA-ZÀ-ỹ]{2,}/.test(line.replace(/(đ|vnd|d|k|tr|trieu|m)\b/gi, "")) && pendingName) {
-        let itemName = pendingName;
+        const base = extractQtyAndName(pendingName);
+        let qty = base.qty;
         const mQty = cleaned.slice(0, lastPrice.index).match(/\b(\d{1,3})\s*(?:[x×*]|lon|ly|chai|phan|to|dia|cai|suat)?\b/i);
-        if (mQty && Number(mQty[1]) > 1 && prices.length >= 2) {
-          itemName = `${mQty[1]}x ${itemName}`;
+        if (mQty && Number(mQty[1]) >= 1 && prices.length >= 2) {
+          qty = Math.max(1, parseInt(mQty[1], 10) || 1);
         }
-        items.push({ id: U.uid("scan_it"), name: itemName.slice(0, 80), amount: amt });
+        items.push({ id: U.uid("scan_it"), name: base.name, qty, amount: amt });
         pendingName = "";
         continue;
       }
@@ -288,23 +288,21 @@ window.BillScanner = (function () {
       // Case B: Item name + price(s) on the SAME line
       if (amt > 0) {
         let namePart = cleaned.slice(0, prices[0].index).trim();
-        let qtyHint = "";
+        let trailQty = 0;
         // Detect trailing quantity column (e.g. "Bia Tiger  5  25.000  125.000")
         const mTrailQty = namePart.match(/\s+(\d{1,3})\s*[x×*]?\s*$/);
-        if (mTrailQty && prices.length >= 2 && Number(mTrailQty[1]) > 1) {
-          qtyHint = `${mTrailQty[1]}x `;
+        if (mTrailQty && prices.length >= 2 && Number(mTrailQty[1]) >= 1) {
+          trailQty = parseInt(mTrailQty[1], 10) || 1;
           namePart = namePart.slice(0, mTrailQty.index).trim();
         }
-        namePart = namePart
-          .replace(/\s+\d+\s*[x×*]\s*[\d.,]+\s*$/i, "")
-          .replace(/\s+[-–—:=]+\s*$/, "")
-          .replace(/^(\d+[.)]\s+)/, "")
-          .trim();
+        const parsedName = extractQtyAndName(namePart);
+        const qty = trailQty > 0 ? trailQty : parsedName.qty;
 
-        if (namePart.length >= 2 && /[a-zA-ZÀ-ỹ]/.test(namePart)) {
+        if (parsedName.name.length >= 2 && /[a-zA-ZÀ-ỹ]/.test(parsedName.name)) {
           items.push({
             id: U.uid("scan_it"),
-            name: (qtyHint + namePart).slice(0, 80),
+            name: parsedName.name,
+            qty,
             amount: amt,
           });
           pendingName = "";
@@ -322,7 +320,8 @@ window.BillScanner = (function () {
     if (items.length === 0 && printedTotal > 0) {
       items.push({
         id: U.uid("scan_it"),
-        name: title || "Tổng hóa đơn quét",
+        name: title || "Tổng hóa đơn",
+        qty: 1,
         amount: printedTotal,
       });
     }
@@ -331,15 +330,9 @@ window.BillScanner = (function () {
     }
 
     return {
-      title: (title || "Hóa đơn quét tự động").slice(0, 70),
-      date: extractDate(rawText),
-      category: guessCategory(`${title} ${items.map((i) => i.name).join(" ")}`),
+      title: (title || "Hóa đơn").slice(0, 70),
       items,
-      extraPercent,
-      extraAmount,
-      discountAmount,
       printedTotal: printedTotal || itemsSum,
-      rawText: String(rawText || "").trim(),
     };
   }
 
@@ -382,9 +375,9 @@ window.BillScanner = (function () {
     const base64Data = match[2];
 
     const prompt = [
-      "Hãy đọc ảnh hóa đơn tiếng Việt này và trả về DUY NHẤT một JSON hợp lệ (không markdown, không giải thích) theo cấu trúc:",
-      '{"title":"Tên quán hoặc hóa đơn ngắn gọn","date":"YYYY-MM-DD (nếu không thấy để rỗng)","category":"food|drink|fun|stay|transport|sport|shop|other","items":[{"name":"Tên món (kèm số lượng nếu >1)","amount":123000}],"extraPercent":0,"extraAmount":0,"discountAmount":0,"printedTotal":0}',
-      "Quy tắc: amount/extraAmount/discountAmount/printedTotal là số nguyên VND (không dấu chấm phẩy). Không đưa dòng tổng cộng, tạm tính, tiền thừa vào items. VAT theo % đưa vào extraPercent; phí phục vụ/tip đưa vào extraAmount; giảm giá/voucher đưa vào discountAmount (số dương).",
+      "Hãy đọc ảnh hóa đơn tiếng Việt này và trả về DUY NHẤT một JSON hợp lệ (không markdown, không giải thích). CHỈ lấy đúng 5 thông tin sau, KHÔNG lấy bất kỳ thông tin nào khác (không ngày, không địa chỉ, không SĐT, không bàn, không thu ngân, không VAT/giảm giá riêng):",
+      '{"title":"Tên quán","items":[{"name":"Tên món","qty":1,"amount":123000}],"printedTotal":0}',
+      "Quy tắc: qty là số nguyên >= 1; amount là THÀNH TIỀN của dòng món đó (số nguyên VND); printedTotal là TỔNG TIỀN CUỐI CÙNG của hóa đơn. Không đưa dòng tổng cộng, tạm tính, tiền khách đưa, tiền thừa vào items.",
     ].join("\n");
 
     const res = await fetch(GEMINI_ENDPOINT, {
@@ -439,6 +432,7 @@ window.BillScanner = (function () {
           .map((it) => ({
             id: U.uid("scan_it"),
             name: String(it.name || "Món").trim(),
+            qty: Math.max(1, Math.round(Number(it.qty) || 1)),
             amount: Math.max(0, Math.round(Number(it.amount) || 0)),
           }))
           .filter((it) => it.amount > 0)
@@ -446,15 +440,9 @@ window.BillScanner = (function () {
 
     if (onProgress) onProgress(100, "AI đã đọc xong hóa đơn!");
     return {
-      title: String(parsed.title || "Hóa đơn quét AI").trim(),
-      date: /^\d{4}-\d{2}-\d{2}$/.test(parsed.date || "") ? parsed.date : U.todayISO(),
-      category: U.CATEGORIES.some((c) => c.id === parsed.category) ? parsed.category : guessCategory(parsed.title || ""),
+      title: String(parsed.title || "Hóa đơn").trim(),
       items,
-      extraPercent: Math.max(0, Number(parsed.extraPercent) || 0),
-      extraAmount: Math.max(0, Math.round(Number(parsed.extraAmount) || 0)),
-      discountAmount: Math.max(0, Math.round(Number(parsed.discountAmount) || 0)),
       printedTotal: Math.max(0, Math.round(Number(parsed.printedTotal) || items.reduce((s, i) => s + i.amount, 0))),
-      rawText: cleaned,
     };
   }
 
@@ -559,8 +547,7 @@ Cảm ơn quý khách & hẹn gặp lại!`;
     }
 
     function computeEstimatedTotal(r) {
-      const sub = (r.items || []).reduce((s, i) => s + (Number(i.amount) || 0), 0);
-      return Math.max(0, Math.round(sub + (Number(r.extraAmount) || 0) + (sub * (Number(r.extraPercent) || 0)) / 100 - (Number(r.discountAmount) || 0)));
+      return Math.max(0, Math.round((r.items || []).reduce((s, i) => s + (Number(i.amount) || 0), 0)));
     }
 
     function render() {
@@ -574,7 +561,7 @@ Cảm ơn quý khách & hẹn gặp lại!`;
             <div class="modal-head">
               <div>
                 <h2 style="margin:0;">📷 Quét hóa đơn tự động (Scan Bill)</h2>
-                <div class="fs-xs text-muted">Tự tách tên quán, ngày, từng món, VAT &amp; giảm giá — bạn chỉ cần chọn <strong>Ai trả</strong> &amp; <strong>Ai chia</strong>!</div>
+                <div class="fs-xs text-muted">Chỉ lấy đúng 5 thông tin: <strong>Tên quán, Tên món, Số lượng, Thành tiền &amp; Tổng tiền</strong>.</div>
               </div>
               <button type="button" class="btn-icon" data-scan-close aria-label="Đóng">✕</button>
             </div>
@@ -655,81 +642,55 @@ Cảm ơn quý khách & hẹn gặp lại!`;
                   <div class="validation-pill err">⚠️ ${U.escapeHTML(errorMsg)}</div>
                 ` : ""}
               ` : `
-                <!-- Step 2: Review & Quick Edit Extracted Receipt -->
+                <!-- Step 2: Review & Quick Edit Extracted Receipt (STRICT: ONLY 5 fields) -->
                 <div class="validation-pill ${result.items.length > 0 && result.items.some((it) => it.amount > 0) ? "ok" : "err"}" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
                   <span>${result.items.length > 0 && result.items.some((it) => it.amount > 0)
-                    ? `✓ Đã tách tự động ${result.items.length} món từ hóa đơn! Kiểm tra nhanh rồi bấm Tiếp tục để chọn người trả &amp; người chia.`
-                    : `⚠️ Chưa tự tách được giá tiền từ ảnh (có thể do ảnh mờ/nghiêng). Xem chữ gốc OCR bên dưới hoặc bấm <strong>＋ Thêm món</strong> để nhập nhanh!`}</span>
+                    ? `✓ Đã trích xuất ${result.items.length} món (chỉ lấy Tên quán, Tên món, Số lượng, Thành tiền &amp; Tổng tiền).`
+                    : `⚠️ Chưa tự tách được giá tiền từ ảnh (có thể do ảnh mờ/nghiêng). Bấm <strong>＋ Thêm món</strong> để nhập nhanh!`}</span>
                   ${imageDataUrl || originalFile ? `<button type="button" class="btn btn-xs btn-soft" id="scan-save-img-btn-2">💾 Lưu ảnh bill</button>` : ""}
                 </div>
 
-                <div class="form-row-3">
-                  <div class="form-group">
-                    <label class="form-label fs-xs">Tên quán / hóa đơn</label>
-                    <input class="input" id="sc-title" value="${U.escapeHTML(result.title)}" />
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label fs-xs">Danh mục (tự đoán)</label>
-                    <select class="select" id="sc-cat">
-                      ${U.CATEGORIES.map((c) => `<option value="${c.id}" ${c.id === result.category ? "selected" : ""}>${c.emoji} ${U.escapeHTML(c.label)}</option>`).join("")}
-                    </select>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label fs-xs">Ngày hóa đơn</label>
-                    <input class="input" id="sc-date" type="date" value="${result.date}" />
-                  </div>
+                <div class="form-group">
+                  <label class="form-label fs-xs">Tên quán</label>
+                  <input class="input" id="sc-title" value="${U.escapeHTML(result.title)}" placeholder="Tên quán / nhà hàng" />
                 </div>
 
                 <div class="form-group">
                   <div class="row-between">
-                    <label class="form-label fs-xs" style="margin:0;">Danh sách món quét được (${result.items.length})</label>
+                    <label class="form-label fs-xs" style="margin:0;">Danh sách món (${result.items.length}) — Tên món · SL · Thành tiền</label>
                     <button type="button" class="btn btn-xs btn-secondary" id="sc-add-item">＋ Thêm món</button>
                   </div>
                   <div class="stack-sm mt-2">
                     ${result.items.map((it, idx) => `
-                      <div class="row" style="gap:8px;">
+                      <div class="row" style="gap:6px;">
                         <input class="input flex-1" style="height:36px;" data-sc-name="${idx}" value="${U.escapeHTML(it.name)}" placeholder="Tên món" />
-                        <input class="input money" style="height:36px;width:130px;text-align:right;" inputmode="numeric" data-sc-amt="${idx}" value="${it.amount || ""}" placeholder="Giá tiền" />
-                        <button type="button" class="btn-icon" style="width:32px;height:32px;" data-sc-del="${idx}" title="Xóa dòng">✕</button>
+                        <input class="input" style="height:36px;width:58px;text-align:center;" type="number" min="1" step="1" data-sc-qty="${idx}" value="${it.qty || 1}" title="Số lượng" aria-label="Số lượng" />
+                        <input class="input money" style="height:36px;width:116px;text-align:right;" inputmode="numeric" data-sc-amt="${idx}" value="${it.amount || ""}" placeholder="Thành tiền" />
+                        <button type="button" class="btn-icon" style="width:32px;height:32px;flex-shrink:0;" data-sc-del="${idx}" title="Xóa dòng">✕</button>
                       </div>
                     `).join("")}
                   </div>
                 </div>
 
-                <div class="form-row-3">
-                  <div class="form-group">
-                    <label class="form-label fs-xs">VAT / Thuế (%)</label>
-                    <input class="input" id="sc-vat" type="number" step="0.5" min="0" value="${result.extraPercent || ""}" placeholder="0" />
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label fs-xs">Phí phục vụ / Tip</label>
-                    <input class="input money" id="sc-fee" inputmode="numeric" value="${result.extraAmount || ""}" placeholder="0" />
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label fs-xs">Giảm giá / Voucher (−)</label>
-                    <input class="input money" id="sc-disc" inputmode="numeric" value="${result.discountAmount || ""}" placeholder="0" />
-                  </div>
-                </div>
-
                 <div class="card" style="padding:12px 14px;background:var(--bg-surface-muted);">
-                  <div class="row-between">
-                    <span class="fs-xs fw-700 text-muted">TỔNG TÍNH TỪ CÁC MÓN + VAT − GIẢM</span>
-                    <strong class="money" id="sc-est-total" style="font-size:1.1rem;color:var(--color-primary-700);">${U.formatVND(estTotal)}</strong>
-                  </div>
-                  ${result.printedTotal > 0 ? `
-                    <div class="fs-xs mt-1 ${diff <= 1000 ? "text-pos" : "text-warn"}">
-                      ${diff <= 1000
-                        ? `✓ Khớp với tổng trên hóa đơn (${U.formatVND(result.printedTotal)})`
-                        : `⚠️ Chênh ${U.formatVND(diff)} so với tổng in trên bill (${U.formatVND(result.printedTotal)}) — hãy rà lại giá từng món hoặc VAT/giảm giá.`}
+                  <div class="row-between" style="gap:10px;flex-wrap:wrap;">
+                    <div>
+                      <div class="fs-xs fw-700 text-muted">TỔNG TIỀN CỦA BILL</div>
+                      <div class="fs-xs text-muted mt-1">Tổng các món: <strong class="money" id="sc-est-total">${U.formatVND(estTotal)}</strong></div>
                     </div>
-                  ` : ""}
+                    <input class="input money" id="sc-printed-total" inputmode="numeric" value="${result.printedTotal || estTotal || ""}" placeholder="Tổng tiền bill" style="height:40px;width:155px;text-align:right;font-weight:800;font-size:1.05rem;color:var(--color-primary-700);" />
+                  </div>
+                  <div class="fs-xs mt-2 ${diff <= 0 ? "text-pos" : "text-warn"}" id="sc-diff-msg">
+                    ${diff <= 0
+                      ? `✓ Tổng các món khớp 100% với tổng tiền bill (${U.formatVND(result.printedTotal || estTotal)})`
+                      : `⚠️ Chênh ${U.formatVND(diff)} so với tổng tiền bill (${U.formatVND(result.printedTotal)}) — kiểm tra lại thành tiền hoặc tổng bill.`}
+                  </div>
                 </div>
 
                 <div class="row-between">
                   <button type="button" class="btn btn-xs btn-ghost" id="sc-rescan">↺ Quét ảnh khác</button>
-                  <button type="button" class="btn btn-xs btn-ghost" id="sc-toggle-raw">${showRaw ? "Ẩn" : "Xem"} chữ gốc OCR</button>
+                  <span></span>
                 </div>
-                ${showRaw ? `<textarea class="textarea fs-xs" readonly style="min-height:110px;font-family:var(--font-mono);">${U.escapeHTML(result.rawText)}</textarea>` : ""}
               `}
             </div>
 
@@ -799,8 +760,7 @@ Cảm ơn quý khách & hẹn gặp lại!`;
           ? await scanWithGemini(imageDataUrl, s.geminiApiKey, onProg)
           : await scanWithTesseract(imageDataUrl, onProg);
         if (!parsed.items || !parsed.items.length) {
-          parsed.items = [{ id: U.uid("scan_it"), name: parsed.title || "Tổng hóa đơn", amount: parsed.printedTotal || 0 }];
-          showRaw = true;
+          parsed.items = [{ id: U.uid("scan_it"), name: parsed.title || "Tổng hóa đơn", qty: 1, amount: parsed.printedTotal || 0 }];
         }
         result = parsed;
       } catch (err) {
@@ -813,8 +773,18 @@ Cảm ơn quý khách & hẹn gặp lại!`;
 
     function updateEstOnly() {
       if (!result) return;
+      const est = computeEstimatedTotal(result);
+      const target = Math.max(0, Math.round(Number(result.printedTotal) || est));
+      const diff = Math.abs(est - target);
       const el = document.getElementById("sc-est-total");
-      if (el) el.textContent = U.formatVND(computeEstimatedTotal(result));
+      if (el) el.textContent = U.formatVND(est);
+      const dm = document.getElementById("sc-diff-msg");
+      if (dm) {
+        dm.className = `fs-xs mt-2 ${diff <= 0 ? "text-pos" : "text-warn"}`;
+        dm.textContent = diff <= 0
+          ? `✓ Tổng các món khớp 100% với tổng tiền bill (${U.formatVND(target)})`
+          : `⚠️ Chênh ${U.formatVND(diff)} so với tổng tiền bill (${U.formatVND(target)}) — kiểm tra lại thành tiền hoặc tổng bill.`;
+      }
     }
 
     function bindEvents() {
@@ -872,16 +842,20 @@ Cảm ơn quý khách & hẹn gặp lại!`;
         };
       }
 
-      // Result review inputs
+      // Result review inputs (STRICT: only title, item name, qty, amount, printedTotal)
       document.getElementById("sc-title")?.addEventListener("input", (e) => { result.title = e.target.value; });
-      document.getElementById("sc-cat")?.addEventListener("change", (e) => { result.category = e.target.value; });
-      document.getElementById("sc-date")?.addEventListener("change", (e) => { result.date = e.target.value; });
-      document.getElementById("sc-vat")?.addEventListener("input", (e) => { result.extraPercent = Math.max(0, parseFloat(e.target.value) || 0); updateEstOnly(); });
-      document.getElementById("sc-fee")?.addEventListener("input", (e) => { result.extraAmount = U.parseAmount(e.target.value); updateEstOnly(); });
-      document.getElementById("sc-disc")?.addEventListener("input", (e) => { result.discountAmount = U.parseAmount(e.target.value); updateEstOnly(); });
+      document.getElementById("sc-printed-total")?.addEventListener("input", (e) => {
+        result.printedTotal = U.parseAmount(e.target.value);
+        updateEstOnly();
+      });
 
       root.querySelectorAll("[data-sc-name]").forEach((el) => {
         el.oninput = (e) => { result.items[Number(e.target.dataset.scName)].name = e.target.value; };
+      });
+      root.querySelectorAll("[data-sc-qty]").forEach((el) => {
+        el.oninput = (e) => {
+          result.items[Number(e.target.dataset.scQty)].qty = Math.max(1, parseInt(e.target.value, 10) || 1);
+        };
       });
       root.querySelectorAll("[data-sc-amt]").forEach((el) => {
         el.oninput = (e) => {
@@ -896,7 +870,7 @@ Cảm ơn quý khách & hẹn gặp lại!`;
         };
       });
       document.getElementById("sc-add-item")?.addEventListener("click", () => {
-        result.items.push({ id: U.uid("scan_it"), name: "", amount: 0 });
+        result.items.push({ id: U.uid("scan_it"), name: "", qty: 1, amount: 0 });
         render();
       });
       document.getElementById("sc-rescan")?.addEventListener("click", () => {
@@ -904,50 +878,50 @@ Cảm ơn quý khách & hẹn gặp lại!`;
         errorMsg = "";
         render();
       });
-      document.getElementById("sc-toggle-raw")?.addEventListener("click", () => {
-        showRaw = !showRaw;
-        render();
-      });
 
       document.getElementById("sc-apply-btn")?.addEventListener("click", () => {
         const validItems = (result.items || [])
           .filter((it) => (Number(it.amount) || 0) > 0)
-          .map((it) => ({
-            id: U.uid("item"),
-            name: (it.name || "Món").trim(),
-            amount: Math.round(Number(it.amount) || 0),
-            // Line total comes from the receipt — default to divide-evenly so sum ALWAYS matches bill!
-            memberIds: [],
-            perPerson: false,
-          }));
+          .map((it) => {
+            const qty = Math.max(1, Math.round(Number(it.qty) || 1));
+            const cleanName = (it.name || "Món").trim();
+            return {
+              id: U.uid("item"),
+              name: qty > 1 && !/^\d+\s*[x×*]/i.test(cleanName) ? `${qty}x ${cleanName}` : cleanName,
+              qty,
+              amount: Math.round(Number(it.amount) || 0),
+              memberIds: [],
+              perPerson: false,
+            };
+          });
 
         if (!validItems.length) {
-          window.BillApp.toast("Cần ít nhất 1 món có giá tiền lớn hơn 0.");
+          window.BillApp.toast("Cần ít nhất 1 món có thành tiền lớn hơn 0.");
           return;
         }
 
         const subtotal = validItems.reduce((s, it) => s + it.amount, 0);
-        const totalVND = computeEstimatedTotal({ ...result, items: validItems });
+        const printedTotal = Math.round(Number(result.printedTotal) || subtotal);
         const prefill = {
           id: U.uid("exp"),
-          title: (result.title || "Hóa đơn quét").trim(),
-          category: result.category || "food",
-          date: result.date || U.todayISO(),
+          title: (result.title || "Hóa đơn").trim(),
+          category: "food",
+          date: U.todayISO(),
           currency: "VND",
           exchangeRate: 1,
           splitType: "itemized",
           subtotal,
-          extraPercent: Number(result.extraPercent) || 0,
-          extraAmount: Math.round(Number(result.extraAmount) || 0),
-          discountAmount: Math.round(Number(result.discountAmount) || 0),
-          totalVND,
-          amount: totalVND,
-          printedTotal: Math.round(Number(result.printedTotal) || 0),
+          extraPercent: 0,
+          extraAmount: 0,
+          discountAmount: 0,
+          totalVND: printedTotal,
+          amount: printedTotal,
+          printedTotal,
           items: validItems,
           participants: group.members.map((m) => m.id),
-          receiptImage: imageDataUrl && imageDataUrl.length <= 280_000 ? imageDataUrl : "",
+          receiptImage: "",
           payers: [{ memberId: "", amount: 0 }],
-          note: "Đã tự động điền từ Scan Bill — chọn người trả & chạm tên người dùng từng món.",
+          note: "",
           _fromScan: true,
         };
         close();

@@ -2012,6 +2012,7 @@
           const shownAmt = ui.round1k ? C.roundNearest(origAmt, 1000) : origAmt;
           const bank = toM.bankCode ? U.getBank(toM.bankCode) : null;
           const hasBank = Boolean(toM.bankCode && toM.accountNo);
+          const existingPending = (group.settlements || []).find((st) => st.status === "pending_confirm" && st.from === d.from && st.to === d.to);
 
           return `
             <div class="m-debt-card ${isMine ? "mine" : ""}">
@@ -2038,10 +2039,12 @@
                 ${isMine ? `<span class="badge badge-primary">${d.from === me.id ? "Bạn cần trả" : "Bạn nhận lại"}</span>` : ""}
               </div>
               <div class="m-debt-btns" style="align-items:center;">
-                <label class="row" style="gap:6px;cursor:pointer;padding:6px 10px;border-radius:10px;border:1px solid var(--border-default);background:var(--bg-surface);font-size:0.78rem;font-weight:700;user-select:none;flex-shrink:0;">
-                  <input type="checkbox" data-quick-paid-idx="${origIdx}" style="width:16px;height:16px;accent-color:#16a34a;cursor:pointer;margin:0;" />
-                  <span>Đã trả</span>
-                </label>
+                ${existingPending
+                  ? `<span class="badge badge-warning" style="padding:6px 10px;font-size:0.74rem;flex-shrink:0;" title="Đã đẩy thông báo 1 lần cho ${U.escapeHTML(toM.name)} — đang chờ xác nhận">⏳ Đã báo (chờ duyệt)</span>`
+                  : `<label class="row" style="gap:6px;cursor:pointer;padding:6px 10px;border-radius:10px;border:1px solid var(--border-default);background:var(--bg-surface);font-size:0.78rem;font-weight:700;user-select:none;flex-shrink:0;">
+                      <input type="checkbox" data-quick-paid-idx="${origIdx}" style="width:16px;height:16px;accent-color:#16a34a;cursor:pointer;margin:0;" />
+                      <span>Báo đã trả</span>
+                    </label>`}
                 <button type="button" class="btn btn-sm btn-secondary" data-remind-idx="${origIdx}">💬 Nhắc 1-1</button>
                 <button type="button" class="btn btn-sm btn-primary" data-settle-idx="${origIdx}">💸 VietQR</button>
               </div>
@@ -2099,6 +2102,7 @@
             const tm = memberMap[st.to]?.name || "?";
             const isLast = idx === filteredSettlements.length - 1;
             const isPending = st.status === "pending_confirm";
+            const perm = isPending && window.BillCloud?.canConfirmReceipt ? window.BillCloud.canConfirmReceipt(memberMap[st.to]) : { ok: false, reason: "Cần đăng nhập tài khoản chủ nợ" };
             return `
               <div class="row-between" style="padding:10px 0;${isLast ? "" : "border-bottom:1px solid var(--border-subtle);"}gap:8px;flex-wrap:wrap;${isPending ? "background:rgba(245,158,11,0.08);margin:0 -6px;padding:10px 6px;border-radius:10px;" : ""}">
                 <div class="row" style="gap:9px;min-width:0;flex:1;align-items:flex-start;">
@@ -2108,12 +2112,12 @@
                   <div style="min-width:0;flex:1;">
                     <div class="fs-sm fw-700">${U.escapeHTML(fm)} <span class="text-muted fw-600">${isPending ? "báo đã trả" : "đã trả"}</span> ${U.escapeHTML(tm)}</div>
                     <div class="fs-xs text-muted">${U.escapeHTML(U.formatDate(st.date))} · ${U.escapeHTML(st.method || "Chuyển khoản")}${st.note ? ` · ${U.escapeHTML(st.note)}` : ""}</div>
-                    ${isPending ? `<div class="fs-xs fw-700 mt-1" style="color:var(--color-warning-600,#d97706);">Chờ ${U.escapeHTML(tm)} xác nhận đã nhận tiền — chưa xóa nợ</div>` : ""}
+                    ${isPending ? `<div class="fs-xs fw-700 mt-1" style="color:var(--color-warning-600,#d97706);">${perm.ok ? `Bạn là ${U.escapeHTML(tm)} — bấm xác nhận khi đã nhận tiền` : `🔒 ${U.escapeHTML(perm.reason)}`}</div>` : ""}
                   </div>
                 </div>
                 <div class="row" style="gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
                   <strong class="money ${isPending ? "text-warn" : "text-pos"} fs-sm">${U.formatVND(st.amount)}</strong>
-                  ${isPending ? `<button type="button" class="btn btn-xs btn-primary" data-confirm-recv-st="${st.id}">✅ Xác nhận đã nhận</button>` : ""}
+                  ${isPending ? `<button type="button" class="btn btn-xs ${perm.ok ? "btn-primary" : "btn-secondary"}" data-confirm-recv-st="${st.id}" ${perm.ok ? "" : "disabled"} title="${U.escapeHTML(perm.reason || "Xác nhận đã nhận tiền")}">${perm.ok ? "✅ Xác nhận đã nhận" : "🔒 Chờ chủ nợ"}</button>` : ""}
                   <button type="button" class="btn btn-xs btn-secondary" data-edit-settle="${st.id}" title="Sửa khoản thanh toán">✏️ Sửa</button>
                   <button type="button" class="m-icon-btn" style="width:30px;height:30px;font-size:0.78rem;" data-del-settle="${st.id}" title="Xóa & hoàn tác">↩</button>
                 </div>
@@ -2228,6 +2232,12 @@
         if (!cb.checked) return;
         const d = activeDebts[Number(cb.dataset.quickPaidIdx)];
         if (!d) return;
+        const existingPending = (group.settlements || []).find((st) => st.status === "pending_confirm" && st.from === d.from && st.to === d.to);
+        if (existingPending) {
+          cb.checked = false;
+          toast("Đã gửi thông báo 1 lần rồi — đang chờ chủ nợ xác nhận.");
+          return;
+        }
         const origAmt = Math.round(d.amount);
         const shownAmt = ui.round1k ? C.roundNearest(origAmt, 1000) : origAmt;
         const fm = memberMap[d.from]?.name || "?";
@@ -2242,13 +2252,15 @@
           method: "VietQR",
           date: U.todayISO(),
           status: "pending_confirm",
-          note: "Chờ chủ nợ xác nhận đã nhận",
+          note: "Đã gửi thông báo 1 lần — chờ chủ nợ xác nhận",
+          notifiedAt: Date.now(),
+          notifiedCount: 1,
           createdAt: Date.now(),
         });
         S.logActivity(group, "⏳", `${fm} báo đã trả ${U.formatVND(shownAmt)} cho ${tm} (chờ xác nhận)`);
         persist();
         render();
-        toast(`⏳ Đã báo ${fm} trả ${tm} — chờ ${tm} xác nhận đã nhận!`, { onUndo: undoLastAction });
+        toast(`⏳ Đã gửi thông báo 1 lần cho ${tm} — chờ xác nhận!`, { onUndo: undoLastAction });
       });
     });
 
@@ -2256,11 +2268,19 @@
       btn.addEventListener("click", () => {
         const st = (group.settlements || []).find((x) => x.id === btn.dataset.confirmRecvSt);
         if (!st) return;
+        const perm = window.BillCloud?.canConfirmReceipt ? window.BillCloud.canConfirmReceipt(memberMap[st.to]) : { ok: false, reason: "Cần đăng nhập tài khoản chủ nợ" };
+        if (!perm.ok) {
+          toast(`🔒 ${perm.reason}`);
+          return;
+        }
+        const user = window.BillCloud.getCurrentUser();
         const fm = memberMap[st.from]?.name || "?";
         const tm = memberMap[st.to]?.name || "?";
         S.snapshot(state);
         st.status = "confirmed";
-        st.note = "Chủ nợ đã xác nhận nhận tiền";
+        st.note = `Chủ nợ đã xác nhận (${user?.email || tm})`;
+        st.confirmedByUserId = user?.id || "";
+        st.confirmedByEmail = user?.email || "";
         st.confirmedAt = Date.now();
         S.logActivity(group, "✅", `${tm} đã xác nhận nhận ${U.formatVND(st.amount)} từ ${fm}`);
         persist();
@@ -2920,6 +2940,10 @@
           const bal = summary.balances[m.id] || 0;
           const bank = m.bankCode ? U.getBank(m.bankCode) : null;
           const hasBank = Boolean(m.bankCode && m.accountNo);
+          const authUser = window.BillCloud?.getCurrentUser?.() || null;
+          const isMineAcc = window.BillCloud?.isMemberMine?.(m) || false;
+          const isBoundAcc = window.BillCloud?.isMemberBound?.(m) || false;
+          const bindCheck = authUser && window.BillCloud?.canBindMember ? window.BillCloud.canBindMember(group, m, authUser) : { ok: false };
           return `
             <div class="m-card">
               <div class="row-between" style="margin-bottom:8px;">
@@ -2930,6 +2954,15 @@
                     <div class="fs-xs">${hasBank
                       ? `<span class="text-pos">🏦 ${U.escapeHTML(bank?.name || m.bankCode)} · ${U.escapeHTML(m.accountNo)}</span>`
                       : `<span class="text-warn">Chưa lưu STK VietQR</span>`}</div>
+                    <div class="fs-xs mt-1">
+                      ${isMineAcc
+                        ? `<span class="badge badge-success">✓ Tài khoản của bạn</span>`
+                        : isBoundAcc
+                          ? `<span class="badge badge-info">🔒 ${U.escapeHTML(window.BillCloud.maskEmail(m.authEmail))}</span>`
+                          : authUser && bindCheck.ok
+                            ? `<button type="button" class="badge badge-primary" data-bind-mem="${m.id}" style="cursor:pointer;">🔗 Liên kết là tôi</button>`
+                            : `<span class="text-muted">Chưa liên kết tài khoản</span>`}
+                    </div>
                   </div>
                 </div>
                 <strong class="money fs-sm ${bal > 0 ? "text-pos" : bal < 0 ? "text-neg" : "text-muted"}">${bal === 0 ? "0đ" : U.formatVND(bal, { plus: true })}</strong>
@@ -2941,6 +2974,7 @@
               <div class="row" style="gap:6px;">
                 <button type="button" class="btn btn-xs ${hasBank ? "btn-soft" : "btn-secondary"}" data-qr-mem="${m.id}">${hasBank ? "📱 VietQR" : "＋ STK"}</button>
                 <button type="button" class="btn btn-xs btn-secondary flex-1" data-edit-mem="${m.id}">✏️ Sửa / Avatar</button>
+                ${isMineAcc ? `<button type="button" class="btn btn-xs btn-ghost" data-unbind-mem="${m.id}" title="Hủy liên kết tài khoản">Hủy TK</button>` : ""}
                 <button type="button" class="btn btn-xs btn-danger-soft" data-del-mem="${m.id}">Xóa</button>
               </div>
             </div>
@@ -3036,6 +3070,31 @@
           render();
           toast("Đã nạp nhóm Chuyến đi / Tên nhóm · Thêm thành viên từ Danh bạ ở trên!", { onUndo: undoLastAction });
         },
+      });
+    });
+
+    body.querySelectorAll("[data-bind-mem]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mem = group.members.find((x) => x.id === btn.dataset.bindMem);
+        if (!mem) return;
+        const res = window.BillCloud.bindMemberToUser(group, mem);
+        if (!res.ok) { toast(res.reason || "Không thể liên kết."); return; }
+        S.logActivity(group, "🔗", `${mem.name} đã liên kết tài khoản (${window.BillCloud.maskEmail(mem.authEmail)})`);
+        persist();
+        render();
+        toast(`✓ Đã liên kết tài khoản với "${mem.name}"!`);
+      });
+    });
+
+    body.querySelectorAll("[data-unbind-mem]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mem = group.members.find((x) => x.id === btn.dataset.unbindMem);
+        if (!mem) return;
+        const res = window.BillCloud.unbindMember(mem);
+        if (!res.ok) { toast(res.reason || "Không thể hủy liên kết."); return; }
+        persist();
+        render();
+        toast(`Đã hủy liên kết tài khoản khỏi "${mem.name}".`);
       });
     });
 
