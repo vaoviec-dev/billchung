@@ -85,16 +85,31 @@ window.BillScanner = (function () {
 
           const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
           const d = imgData.data;
-          const contrast = 1.45;
-          const intercept = 128 * (1 - contrast);
+          // Build luminance histogram for gentle auto-leveling (preserves thin Vietnamese diacritics)
+          const hist = new Uint32Array(256);
+          const totalPx = canvas.width * canvas.height;
           for (let i = 0; i < d.length; i += 4) {
-            const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-            let v = lum * contrast + intercept;
+            const lum = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+            d[i] = lum;
+            hist[lum]++;
+          }
+          let lo = 0, hi = 255, acc = 0;
+          const loCut = totalPx * 0.02, hiCut = totalPx * 0.92;
+          for (let v = 0; v < 256; v++) {
+            acc += hist[v];
+            if (acc <= loCut) lo = v;
+            if (acc <= hiCut) hi = v;
+          }
+          const span = Math.max(40, hi - lo);
+          for (let i = 0; i < d.length; i += 4) {
+            let v = ((d[i] - lo) * 255) / span;
             v = v < 0 ? 0 : v > 255 ? 255 : v;
+            // Subtle gamma darken so faint thermal strokes stay crisp without clipping
+            v = Math.pow(v / 255, 1.15) * 255;
             d[i] = d[i + 1] = d[i + 2] = v;
           }
           ctx.putImageData(imgData, 0, 0);
-          resolve(canvas.toDataURL("image/jpeg", 0.9));
+          resolve(canvas.toDataURL("image/jpeg", 0.92));
         } catch {
           resolve(dataUrl);
         }
@@ -107,6 +122,7 @@ window.BillScanner = (function () {
   /**
    * Parse Vietnamese money token at the end of a receipt line.
    * Handles: 650.000, 1,250,000, 450000, 450k, 1.5tr, 65.000đ
+   * Rejects non-price numbers like times (1322, 1451), dates/IDs (1708207).
    */
   function parseReceiptMoney(token) {
     const raw = String(token || "").trim().toLowerCase().replace(/\s*(?:đ|vnd|d)$/i, "");
@@ -114,8 +130,11 @@ window.BillScanner = (function () {
     if (/(tr|trieu|m|k|nghin|ngan)$/.test(raw)) return U.parseAmount(raw);
     const digits = raw.replace(/[^\d]/g, "");
     const num = digits ? parseInt(digits, 10) : 0;
-    // Ignore tiny bare numbers that look like quantities (e.g., 1, 2, 12) unless >= 1000
-    return num >= 1000 && num <= 500_000_000 ? num : 0;
+    // Real Vietnamese receipt prices are >= 1,000đ, <= 50,000,000đ, and divisible by 100
+    // (filters out OCR'd timestamps like 1322 / 1451 and receipt IDs like 1708207)
+    if (num < 1000 || num > 50_000_000) return 0;
+    if (num % 100 !== 0) return 0;
+    return num;
   }
 
   function guessCategory(text) {
@@ -200,6 +219,8 @@ window.BillScanner = (function () {
 
     function extractQtyAndName(rawName) {
       let name = String(rawName || "")
+        .replace(/^[=~§|#*_•\-–—+:.,;!?\s]+/, "")
+        .replace(/[\s=~§|#*_•\-–—+:.,;]+$/, "")
         .replace(/^(\d+[.)]\s+)/, "")
         .replace(/\s+\d+\s*[x×*]\s*[\d.,]+\s*$/i, "")
         .replace(/\s+[-–—:=]+\s*$/, "")
@@ -220,6 +241,16 @@ window.BillScanner = (function () {
         }
       }
       return { name: name.slice(0, 80), qty };
+    }
+
+    function isCleanItemName(name) {
+      const s = String(name || "").trim();
+      if (s.length < 2) return false;
+      const letters = (s.match(/[a-zA-ZÀ-ỹ]/g) || []).length;
+      const noiseSyms = (s.match(/[=~§^`\\|@#*$%<>{}[\]]/g) || []).length;
+      if (letters < 3) return false;
+      if (noiseSyms >= 2 || noiseSyms / s.length > 0.2) return false;
+      return true;
     }
 
     let title = "";
@@ -275,12 +306,14 @@ window.BillScanner = (function () {
       // Case A: Numeric-only line carrying Qty / UnitPrice / LineTotal for previous item name
       if (amt > 0 && !/[a-zA-ZÀ-ỹ]{2,}/.test(line.replace(/(đ|vnd|d|k|tr|trieu|m)\b/gi, "")) && pendingName) {
         const base = extractQtyAndName(pendingName);
-        let qty = base.qty;
-        const mQty = cleaned.slice(0, lastPrice.index).match(/\b(\d{1,3})\s*(?:[x×*]|lon|ly|chai|phan|to|dia|cai|suat)?\b/i);
-        if (mQty && Number(mQty[1]) >= 1 && prices.length >= 2) {
-          qty = Math.max(1, parseInt(mQty[1], 10) || 1);
+        if (isCleanItemName(base.name)) {
+          let qty = base.qty;
+          const mQty = cleaned.slice(0, lastPrice.index).match(/\b(\d{1,3})\s*(?:[x×*]|lon|ly|chai|phan|to|dia|cai|suat)?\b/i);
+          if (mQty && Number(mQty[1]) >= 1 && prices.length >= 2) {
+            qty = Math.max(1, parseInt(mQty[1], 10) || 1);
+          }
+          items.push({ id: U.uid("scan_it"), name: base.name, qty, amount: amt });
         }
-        items.push({ id: U.uid("scan_it"), name: base.name, qty, amount: amt });
         pendingName = "";
         continue;
       }
@@ -298,7 +331,7 @@ window.BillScanner = (function () {
         const parsedName = extractQtyAndName(namePart);
         const qty = trailQty > 0 ? trailQty : parsedName.qty;
 
-        if (parsedName.name.length >= 2 && /[a-zA-ZÀ-ỹ]/.test(parsedName.name)) {
+        if (isCleanItemName(parsedName.name)) {
           items.push({
             id: U.uid("scan_it"),
             name: parsedName.name,
