@@ -23,11 +23,10 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || "Bill550", {
       body: data.body || "",
-      icon: "./app-icon-192.png?v=25",
-      badge: "./app-icon-192.png?v=25",
+      icon: "https://vaoviec-dev.github.io/billchung/app-icon-192.png?v=25",
+      badge: "https://vaoviec-dev.github.io/billchung/app-icon-192.png?v=25",
       tag: data.tag || "bill550-push",
-      renotify: true,
-      data: { url: data.url || "./mobile.html" },
+      data: { url: data.url || "https://vaoviec-dev.github.io/billchung/mobile.html" },
     })
   );
 });
