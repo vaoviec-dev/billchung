@@ -492,6 +492,41 @@ window.BillCloud = (function () {
     return data;
   }
 
+  function signInWithOAuth(provider) {
+    const cfg = loadConfig();
+    if (!isConfigured()) {
+      window.BillApp?.toast?.("Chưa cấu hình Supabase.");
+      return;
+    }
+    const redirectTo = String(location.href || "").split("#")[0];
+    const url = `${cfg.supabaseUrl}/auth/v1/authorize?provider=${encodeURIComponent(provider)}&redirect_to=${encodeURIComponent(redirectTo)}`;
+    location.href = url;
+  }
+
+  async function consumeOAuthHash() {
+    const h = String(location.hash || "");
+    if (!h.includes("access_token=")) return null;
+    const cfg = loadConfig();
+    if (!isConfigured()) return null;
+    try {
+      const params = new URLSearchParams(h.replace(/^#/, ""));
+      const access_token = params.get("access_token");
+      const refresh_token = params.get("refresh_token") || "";
+      if (!access_token) return null;
+      const res = await fetch(`${cfg.supabaseUrl}/auth/v1/user`, {
+        headers: { apikey: cfg.supabaseAnonKey, Authorization: `Bearer ${access_token}` },
+      });
+      if (!res.ok) return null;
+      const user = await res.json();
+      const sess = { access_token, refresh_token, user };
+      saveSession(sess);
+      history.replaceState(null, "", location.pathname + location.search);
+      return sess;
+    } catch {
+      return null;
+    }
+  }
+
   function signOut() {
     saveSession(null);
   }
@@ -553,6 +588,15 @@ window.BillCloud = (function () {
                 </div>
                 <button type="button" class="btn btn-danger-soft w-full" id="auth-logout-btn">Đăng xuất</button>
               ` : `
+                <div class="stack-sm" style="gap:7px;">
+                  <button type="button" class="btn btn-secondary w-full" data-oauth="google" style="justify-content:center;gap:8px;font-weight:700;">🔵 Đăng nhập với Google</button>
+                  <button type="button" class="btn btn-secondary w-full" data-oauth="apple" style="justify-content:center;gap:8px;font-weight:700;"> Đăng nhập với Apple</button>
+                  <div class="row" style="gap:6px;">
+                    <button type="button" class="btn btn-sm btn-soft flex-1" data-oauth="github">GitHub</button>
+                    <button type="button" class="btn btn-sm btn-soft flex-1" data-oauth="facebook">Facebook</button>
+                  </div>
+                </div>
+                <div class="fs-xs text-muted" style="text-align:center;">— hoặc dùng Email / Mật khẩu —</div>
                 <div class="segmented w-full">
                   <button type="button" id="auth-tab-login" class="${mode === "login" ? "active" : ""}" style="flex:1;">Đăng nhập</button>
                   <button type="button" id="auth-tab-signup" class="${mode === "signup" ? "active" : ""}" style="flex:1;">Đăng ký</button>
@@ -567,6 +611,7 @@ window.BillCloud = (function () {
                 </div>
                 <div id="auth-msg" class="fs-xs" style="display:none;"></div>
                 <button type="button" class="btn btn-primary w-full" id="auth-submit-btn">${mode === "login" ? "Đăng nhập" : "Tạo tài khoản"}</button>
+                <div class="fs-xs text-muted" style="line-height:1.4;">Email/Mật khẩu dùng được ngay. Các nút <strong>Google / Apple / GitHub / Facebook</strong> cần bật Provider tương ứng trong Supabase Dashboard → Authentication → Providers.</div>
               `}
             </div>
             <div class="modal-foot">
@@ -583,6 +628,9 @@ window.BillCloud = (function () {
       document.getElementById("auth-close-2")?.addEventListener("click", close);
       document.getElementById("auth-tab-login")?.addEventListener("click", () => { mode = "login"; draw(); });
       document.getElementById("auth-tab-signup")?.addEventListener("click", () => { mode = "signup"; draw(); });
+      root.querySelectorAll("[data-oauth]").forEach((btn) => {
+        btn.onclick = () => signInWithOAuth(btn.dataset.oauth);
+      });
       document.getElementById("auth-logout-btn")?.addEventListener("click", () => {
         signOut();
         window.BillApp?.toast?.("Đã đăng xuất.");
@@ -629,6 +677,8 @@ window.BillCloud = (function () {
     loadSession,
     signUp,
     signIn,
+    signInWithOAuth,
+    consumeOAuthHash,
     signOut,
     startRoomAutoPull,
     stopRoomAutoPull,

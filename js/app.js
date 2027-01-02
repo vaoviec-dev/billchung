@@ -996,6 +996,11 @@ window.BillApp = (function () {
             <div class="hero-hint">${U.escapeHTML(headline.label)} · ${U.escapeHTML(headline.sub)}</div>
           </div>
           <div class="row-wrap no-print">
+            ${(() => {
+              const sess = window.BillCloud?.loadSession?.();
+              const lbl = sess?.user?.email || "";
+              return `<button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.28);" id="dash-hero-auth">${lbl ? `✅ ${U.escapeHTML(lbl)}` : "👤 Đăng nhập"}</button>`;
+            })()}
             <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.28);" id="dash-hero-quick">⚡ Chia bill nhanh</button>
             <button type="button" class="btn btn-sm" style="background:#fff;color:#0f766e;" id="dash-hero-new">＋ Tạo nhóm mới</button>
           </div>
@@ -1226,6 +1231,9 @@ window.BillApp = (function () {
       });
     };
 
+    document.getElementById("dash-hero-auth")?.addEventListener("click", () => {
+      window.BillCloud?.openAuthModal({ onAuthChange: () => render() });
+    });
     document.getElementById("dash-hero-quick")?.addEventListener("click", () => navigate("quick-split"));
     document.getElementById("dash-hero-new")?.addEventListener("click", openCreateGroup);
     document.getElementById("cta-create-group")?.addEventListener("click", openCreateGroup);
@@ -3797,6 +3805,12 @@ window.BillApp = (function () {
     render();
     checkShareHashImport();
     checkRoomParam();
+    window.BillCloud?.consumeOAuthHash?.().then((s) => {
+      if (s && s.user) {
+        render();
+        toast(`✅ Chào mừng ${s.user.email || "bạn"} đã đăng nhập!`);
+      }
+    });
   }
 
   if (document.readyState === "loading") {

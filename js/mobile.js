@@ -1215,7 +1215,20 @@
       { id: "archived", label: "Đã chốt" },
     ];
 
+    const authSess = window.BillCloud?.loadSession?.();
+    const authEmail = authSess?.user?.email || authSess?.user?.user_metadata?.full_name || "";
+
     body.innerHTML = `
+      <div class="row-between mb-2" style="padding:8px 12px;border-radius:14px;background:var(--bg-surface);border:1px solid var(--border-subtle);gap:8px;">
+        <div class="fs-xs" style="min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+          ${authEmail
+            ? `✅ <strong>${U.escapeHTML(authEmail)}</strong>`
+            : `👤 <strong>Chưa đăng nhập</strong> · <span class="text-muted">Google, Apple, Email</span>`}
+        </div>
+        <button type="button" class="btn btn-xs ${authEmail ? "btn-soft" : "btn-primary"}" id="m-dash-auth-btn" style="flex-shrink:0;">
+          ${authEmail ? "Tài khoản" : "Đăng nhập"}
+        </button>
+      </div>
       <div class="m-hero">
         <div class="m-hero-label">Số dư ròng của ${U.escapeHTML(state.currentUserName || "bạn")} (${state.groups.length} nhóm)</div>
         <div class="m-hero-amount money">${U.formatVND(netAll, { plus: true })}</div>
@@ -1281,6 +1294,9 @@
       `}
     `;
 
+    body.querySelector("#m-dash-auth-btn")?.addEventListener("click", () => {
+      window.BillCloud?.openAuthModal({ onAuthChange: () => render() });
+    });
     body.querySelector("#m-hero-cta")?.addEventListener("click", () => {
       if (!state.groups.length) {
         openCreateGroup();
@@ -3709,6 +3725,12 @@
 
     checkShareHash();
     checkRoomParam();
+    window.BillCloud?.consumeOAuthHash?.().then((s) => {
+      if (s && s.user) {
+        render();
+        toast(`✅ Chào mừng ${s.user.email || "bạn"} đã đăng nhập!`);
+      }
+    });
   }
 
   if (document.readyState === "loading") {
