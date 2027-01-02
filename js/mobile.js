@@ -1011,7 +1011,7 @@
       state = S.resetToDemo();
       applyTheme();
       render();
-      toast("Đã nạp nhóm Thằng nào trả? (0 thành viên · đã lưu sẵn 6 STK vào Danh bạ)!");
+      toast("Đã nạp nhóm Chuyến đi / Tên nhóm (0 thành viên · đã lưu sẵn 6 STK vào Danh bạ)!");
     });
   }
 
@@ -2365,7 +2365,7 @@
         <input type="file" accept=".json,application/json" id="m-restore-input" style="display:none;" />
         <button type="button" class="m-menu-item" id="m-act-demo">
           <span class="m-menu-ico">🔄</span>
-          <div class="m-menu-text flex-1"><strong>Nạp lại dữ liệu mẫu</strong><span>Thằng nào trả? (0 thành viên · lưu sẵn 6 STK)</span></div>
+          <div class="m-menu-text flex-1"><strong>Nạp lại dữ liệu mẫu</strong><span>Chuyến đi / Tên nhóm (0 thành viên · lưu sẵn 6 STK)</span></div>
           <span class="text-muted">›</span>
         </button>
         <button type="button" class="m-menu-item" id="m-act-wipe">
@@ -2486,7 +2486,7 @@
     body.querySelector("#m-act-demo")?.addEventListener("click", () => {
       openConfirmSheet({
         title: "Nạp lại dữ liệu mẫu?",
-        message: "Dữ liệu hiện tại sẽ được thay thế bằng nhóm mặc định Thằng nào trả? (chưa có thành viên nào) và lưu sẵn 6 STK (Trung, Tài, Sơn, Ý, Huy, Huân) vào Danh bạ để bạn thêm thủ công.",
+        message: "Dữ liệu hiện tại sẽ được thay thế bằng nhóm mặc định Chuyến đi / Tên nhóm (chưa có thành viên nào) và lưu sẵn 6 STK (Trung, Tài, Sơn, Ý, Huy, Huân) vào Danh bạ để bạn thêm thủ công.",
         confirmLabel: "Nạp dữ liệu mẫu",
         onConfirm: () => {
           S.snapshot(state);
@@ -2495,7 +2495,7 @@
           ui.tab = "more";
           ui.subview = "members";
           render();
-          toast("Đã nạp nhóm Thằng nào trả? · Chọn thêm từ Danh bạ ở trên nhé!", { onUndo: undoLastAction });
+          toast("Đã nạp nhóm Chuyến đi / Tên nhóm · Chọn thêm từ Danh bạ ở trên nhé!", { onUndo: undoLastAction });
         },
       });
     });
@@ -2823,7 +2823,7 @@
 
       <div class="stack-sm mb-3">
         <button type="button" class="btn btn-primary btn-block" id="m-add-member">＋ Thêm thành viên mới</button>
-        <button type="button" class="btn btn-soft btn-block" id="m-mem-load-demo">🔄 Nạp dữ liệu mẫu (Thằng nào trả?)</button>
+        <button type="button" class="btn btn-soft btn-block" id="m-mem-load-demo">🔄 Nạp dữ liệu mẫu (Chuyến đi / Tên nhóm)</button>
       </div>
 
       ${availableContacts.length ? `
@@ -2963,8 +2963,8 @@
 
     body.querySelector("#m-mem-load-demo")?.addEventListener("click", () => {
       openConfirmSheet({
-        title: "Nạp nhóm mẫu \"Thằng nào trả?\"?",
-        message: "Dữ liệu hiện tại sẽ được thay bằng nhóm Thằng nào trả? (chưa có thành viên nào) và lưu sẵn 6 STK (Trung, Tài, Sơn, Ý, Huy, Huân) vào Danh bạ để bạn thêm thủ công.",
+        title: "Nạp nhóm mẫu \"Chuyến đi / Tên nhóm\"?",
+        message: "Dữ liệu hiện tại sẽ được thay bằng nhóm Chuyến đi / Tên nhóm (chưa có thành viên nào) và lưu sẵn 6 STK (Trung, Tài, Sơn, Ý, Huy, Huân) vào Danh bạ để bạn thêm thủ công.",
         confirmLabel: "Nạp dữ liệu mẫu",
         onConfirm: () => {
           S.snapshot(state);
@@ -2973,7 +2973,7 @@
           ui.tab = "more";
           ui.subview = "members";
           render();
-          toast("Đã nạp nhóm Thằng nào trả? · Thêm thành viên từ Danh bạ ở trên!", { onUndo: undoLastAction });
+          toast("Đã nạp nhóm Chuyến đi / Tên nhóm · Thêm thành viên từ Danh bạ ở trên!", { onUndo: undoLastAction });
         },
       });
     });

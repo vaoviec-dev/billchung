@@ -2800,15 +2800,15 @@ window.BillApp = (function () {
     document.getElementById("add-member-btn")?.addEventListener("click", () => openMemberEditor(group, null));
     document.getElementById("mem-load-demo-btn")?.addEventListener("click", () => {
       openConfirmModal({
-        title: "Nạp nhóm mẫu \"Thằng nào trả?\"?",
-        message: "Toàn bộ dữ liệu hiện tại sẽ được thay bằng nhóm Thằng nào trả? (chưa có thành viên nào) và lưu sẵn 6 STK (Trung, Tài, Sơn, Ý, Huy, Huân) vào Danh bạ để bạn thêm thủ công.",
+        title: "Nạp nhóm mẫu \"Chuyến đi / Tên nhóm\"?",
+        message: "Toàn bộ dữ liệu hiện tại sẽ được thay bằng nhóm Chuyến đi / Tên nhóm (chưa có thành viên nào) và lưu sẵn 6 STK (Trung, Tài, Sơn, Ý, Huy, Huân) vào Danh bạ để bạn thêm thủ công.",
         confirmLabel: "Nạp dữ liệu mẫu",
         onConfirm: () => {
           S.snapshot(state);
           state = S.resetToDemo();
           applyTheme(state.theme);
           render();
-          toast("Đã nạp nhóm Thằng nào trả? · Chọn thêm từ Danh bạ nhé ✓", { undo: true });
+          toast("Đã nạp nhóm Chuyến đi / Tên nhóm · Chọn thêm từ Danh bạ nhé ✓", { undo: true });
         },
       });
     });
@@ -3579,14 +3579,14 @@ window.BillApp = (function () {
     document.getElementById("btn-reset-demo").onclick = () => {
       openConfirmModal({
         title: "Khôi phục dữ liệu mẫu?",
-        message: "Toàn bộ dữ liệu hiện tại sẽ được thay bằng nhóm Thằng nào trả? (chưa có thành viên nào) và lưu sẵn 6 STK (Trung, Tài, Sơn, Ý, Huy, Huân) vào Danh bạ.",
+        message: "Toàn bộ dữ liệu hiện tại sẽ được thay bằng nhóm Chuyến đi / Tên nhóm (chưa có thành viên nào) và lưu sẵn 6 STK (Trung, Tài, Sơn, Ý, Huy, Huân) vào Danh bạ.",
         confirmLabel: "Khôi phục mẫu",
         onConfirm: () => {
           S.snapshot(state);
           state = S.resetToDemo();
           applyTheme(state.theme);
           render();
-          toast("Đã nạp nhóm Thằng nào trả? · Thêm thành viên từ Danh bạ nhé ✓", { undo: true });
+          toast("Đã nạp nhóm Chuyến đi / Tên nhóm · Thêm thành viên từ Danh bạ nhé ✓", { undo: true });
         },
       });
     };

@@ -29,7 +29,7 @@ window.BillStore = (function () {
   function createDemoState() {
     const sample = {
       id: "grp_mau",
-      name: "Thằng nào trả?",
+      name: "Chuyến đi / Tên nhóm",
       emoji: "🍻",
       color: "#0f766e",
       description: "Nhóm mẫu — thêm nhanh thành viên từ Danh bạ & STK đã lưu",
@@ -45,7 +45,7 @@ window.BillStore = (function () {
       expenses: [],
       settlements: [],
       activity: [
-        { id: "act_m1", icon: "👥", text: "Đã nạp nhóm Thằng nào trả? (0 thành viên) & lưu sẵn 6 STK vào Danh bạ", ts: Date.now() },
+        { id: "act_m1", icon: "👥", text: "Đã nạp nhóm Chuyến đi / Tên nhóm (0 thành viên) & lưu sẵn 6 STK vào Danh bạ", ts: Date.now() },
       ],
     };
 
