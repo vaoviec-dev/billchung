@@ -1056,10 +1056,11 @@
   function bindGroupStrip(container) {
     const strip = container.querySelector(".m-group-strip");
     let stripDragged = false;
+    let reordering = false;
     if (strip) {
       let down = false, startX = 0, startLeft = 0;
       strip.addEventListener("mousedown", (e) => {
-        if (e.button !== 0) return;
+        if (e.button !== 0 || reordering) return;
         down = true;
         stripDragged = false;
         startX = e.clientX;
@@ -1067,7 +1068,7 @@
         strip.style.cursor = "grabbing";
       });
       window.addEventListener("mousemove", (e) => {
-        if (!down) return;
+        if (!down || reordering) return;
         const dx = e.clientX - startX;
         if (Math.abs(dx) > 5) stripDragged = true;
         strip.scrollLeft = startLeft - dx;
@@ -1084,8 +1085,94 @@
         }
       }, { passive: false });
     }
+
+    let dragState = null;
+    const clearDragVisual = () => {
+      if (dragState?.btn) {
+        dragState.btn.style.transform = "";
+        dragState.btn.style.boxShadow = "";
+        dragState.btn.style.opacity = "";
+        dragState.btn.style.zIndex = "";
+        dragState.btn.style.cursor = "";
+      }
+      if (dragState?.timer) clearTimeout(dragState.timer);
+      dragState = null;
+      reordering = false;
+    };
+
+    const moveReorder = (clientX, clientY, e) => {
+      if (!dragState) return;
+      if (!dragState.active) {
+        if (Math.abs(clientX - dragState.startX) > 8 || Math.abs(clientY - dragState.startY) > 8) {
+          clearTimeout(dragState.timer);
+        }
+        return;
+      }
+      if (e && e.cancelable) e.preventDefault();
+      const targetEl = document.elementFromPoint(clientX, clientY)?.closest?.("[data-select-group]");
+      if (targetEl && targetEl !== dragState.btn && strip?.contains(targetEl)) {
+        const rect = targetEl.getBoundingClientRect();
+        const after = clientX > rect.left + rect.width / 2;
+        if (after) targetEl.after(dragState.btn);
+        else targetEl.before(dragState.btn);
+        dragState.moved = true;
+      }
+    };
+
+    const endReorder = () => {
+      if (!dragState) return;
+      const wasActive = dragState.active;
+      const wasMoved = dragState.moved;
+      clearDragVisual();
+      if (wasActive) {
+        stripDragged = true;
+        setTimeout(() => { stripDragged = false; }, 120);
+        if (wasMoved && strip) {
+          const orderedIds = Array.from(strip.querySelectorAll("[data-select-group]")).map((el) => el.dataset.selectGroup);
+          const map = new Map(state.groups.map((g) => [g.id, g]));
+          const next = orderedIds.map((id) => map.get(id)).filter(Boolean);
+          if (next.length === state.groups.length) {
+            state.groups = next;
+            persist();
+            toast("↕ Đã cập nhật thứ tự nhóm!");
+          }
+        }
+      }
+    };
+
     container.querySelectorAll("[data-select-group]").forEach((btn) => {
       const gid = btn.dataset.selectGroup;
+      const beginHold = (clientX, clientY) => {
+        clearDragVisual();
+        const timer = setTimeout(() => {
+          if (!dragState) return;
+          dragState.active = true;
+          reordering = true;
+          stripDragged = true;
+          btn.style.transform = "scale(1.06)";
+          btn.style.boxShadow = "0 8px 20px rgba(15,23,42,0.24)";
+          btn.style.opacity = "0.94";
+          btn.style.zIndex = "10";
+          btn.style.cursor = "grabbing";
+          if (navigator.vibrate) try { navigator.vibrate(25); } catch {}
+        }, 320);
+        dragState = { btn, gid, startX: clientX, startY: clientY, timer, active: false, moved: false };
+      };
+      btn.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 1) beginHold(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      btn.addEventListener("touchmove", (e) => {
+        if (e.touches.length === 1) moveReorder(e.touches[0].clientX, e.touches[0].clientY, e);
+      }, { passive: false });
+      btn.addEventListener("touchend", endReorder);
+      btn.addEventListener("touchcancel", endReorder);
+      btn.addEventListener("mousedown", (e) => {
+        if (e.button === 0) beginHold(e.clientX, e.clientY);
+      });
+      btn.addEventListener("contextmenu", (e) => {
+        if (dragState?.active) e.preventDefault();
+      });
+
       btn.addEventListener("click", (e) => {
         if (stripDragged) {
           stripDragged = false;
@@ -1110,6 +1197,8 @@
         render();
       });
     });
+    window.addEventListener("mousemove", (e) => { if (dragState) moveReorder(e.clientX, e.clientY, e); });
+    window.addEventListener("mouseup", () => { if (dragState) endReorder(); });
     container.querySelector("#m-strip-more-groups")?.addEventListener("click", openGroupsDropdownSheet);
     container.querySelector("#m-strip-add-group")?.addEventListener("click", openCreateGroup);
   }
