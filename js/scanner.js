@@ -901,6 +901,7 @@ Cảm ơn quý khách & hẹn gặp lại!`;
           discountAmount: Math.round(Number(result.discountAmount) || 0),
           totalVND,
           amount: totalVND,
+          printedTotal: Math.round(Number(result.printedTotal) || 0),
           items: validItems,
           participants: group.members.map((m) => m.id),
           receiptImage: imageDataUrl && imageDataUrl.length <= 280_000 ? imageDataUrl : "",

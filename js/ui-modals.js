@@ -100,6 +100,7 @@ window.BillModals = (function () {
     let multiPayerMode = draft.payers.length > 1;
     let showExtras = Boolean(draft.extraPercent || draft.extraAmount || draft.discountAmount);
     let showSmartPaste = false;
+    let itemizedTargetTotal = Math.round(Number(draft.printedTotal) || 0);
 
     const memberOptions = (selectedId) => {
       const placeholder = `<option value="" ${!selectedId ? "selected" : ""}>-- Chọn người trả tiền --</option>`;
@@ -215,6 +216,27 @@ window.BillModals = (function () {
             <button type="button" class="btn btn-sm btn-secondary" data-act="add-item">＋ Thêm món</button>
             <span class="fs-xs text-muted money">Tổng tiền món: <strong id="items-total-label">${U.formatCurrency(C.computeItemizedBase ? C.computeItemizedBase(draft.items) : draft.items.reduce((s, it) => s + (Number(it.amount) || 0), 0), draft.currency)}</strong></span>
           </div>
+          ${(() => {
+            const actual = Math.round(totalForeign);
+            const diff = Math.round(itemizedTargetTotal - actual);
+            return `
+              <div class="card mt-2" style="padding:10px 12px;background:var(--bg-surface-muted);margin-bottom:0;">
+                <div class="row-between" style="gap:8px;flex-wrap:wrap;">
+                  <label class="fs-xs fw-700 text-muted" for="itemized-target-total" style="margin:0;">Tổng hóa đơn cần khớp (để kiểm tra):</label>
+                  <input class="input money" id="itemized-target-total" inputmode="numeric" style="height:32px;width:135px;text-align:right;" placeholder="Nhập tổng bill" value="${itemizedTargetTotal || ""}" />
+                </div>
+                ${itemizedTargetTotal > 0 ? `
+                  <div class="validation-pill mt-2 ${Math.abs(diff) <= 1 ? "ok" : "err"}" id="itemized-validation-pill">
+                    <span>${Math.abs(diff) <= 1
+                      ? "✓ Khớp hoàn toàn với tổng bill hóa đơn!"
+                      : diff > 0
+                        ? `⚠️ Còn thiếu ${U.formatCurrency(diff, draft.currency)} so với bill — chỉnh giá món hoặc chọn thêm người!`
+                        : `⚠️ Đang dư ${U.formatCurrency(-diff, draft.currency)} so với bill — kiểm tra lại giá món / chế độ chia!`}</span>
+                  </div>
+                ` : `<div class="fs-xs text-muted mt-1">Nhập tổng tiền trên bill nếu muốn app bắt buộc khớp mới cho lưu.</div>`}
+              </div>
+            `;
+          })()}
         `;
       }
 
@@ -621,7 +643,8 @@ window.BillModals = (function () {
       const subInput = document.getElementById("exp-subtotal");
       const qStrip = document.getElementById("quick-amount-strip");
       if (draft.splitType === "itemized") {
-        subInput.value = draft.items.reduce((s, it) => s + (Number(it.amount) || 0), 0) || "";
+        const base = C.computeItemizedBase ? C.computeItemizedBase(draft.items) : draft.items.reduce((s, it) => s + (Number(it.amount) || 0), 0);
+        subInput.value = base || "";
         subInput.disabled = true;
         subInput.placeholder = "Tự cộng theo món";
       } else {
@@ -770,9 +793,29 @@ window.BillModals = (function () {
             refreshSubtotalVisibility();
             syncSinglePayerAmount();
             updatePreviewOnly();
+            const pill = document.getElementById("itemized-validation-pill");
+            if (pill && itemizedTargetTotal > 0) {
+              const diff = Math.round(itemizedTargetTotal - computeDraftTotalForeign());
+              pill.className = `validation-pill mt-2 ${Math.abs(diff) <= 1 ? "ok" : "err"}`;
+              pill.innerHTML = `<span>${Math.abs(diff) <= 1 ? "✓ Khớp hoàn toàn với tổng bill hóa đơn!" : diff > 0 ? `⚠️ Còn thiếu ${U.formatCurrency(diff, draft.currency)} so với bill — chỉnh giá món hoặc chọn thêm người!` : `⚠️ Đang dư ${U.formatCurrency(-diff, draft.currency)} so với bill — kiểm tra lại giá món / chế độ chia!`}</span>`;
+            }
           }
         });
       });
+
+      const targetInp = document.getElementById("itemized-target-total");
+      if (targetInp) {
+        targetInp.addEventListener("input", (e) => {
+          itemizedTargetTotal = U.parseAmount(e.target.value, draft.currency);
+          updateDynamicAreas();
+          const newInp = document.getElementById("itemized-target-total");
+          if (newInp) {
+            newInp.focus();
+            const len = newInp.value.length;
+            try { newInp.setSelectionRange(len, len); } catch {}
+          }
+        });
+      }
 
       root.querySelectorAll("[data-split-field]").forEach((el) => {
         el.addEventListener("input", (e) => {
@@ -898,6 +941,9 @@ window.BillModals = (function () {
     root.querySelectorAll("[data-split-type]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const nextType = btn.dataset.splitType;
+        if (nextType === "itemized" && draft.splitType !== "itemized" && !itemizedTargetTotal && Number(draft.subtotal) > 0) {
+          itemizedTargetTotal = Math.round(computeDraftTotalForeign());
+        }
         draft.splitType = nextType;
         root.querySelectorAll("[data-split-type]").forEach((b) => b.classList.toggle("active", b === btn));
         if (nextType === "percent") {
@@ -967,6 +1013,15 @@ window.BillModals = (function () {
           window.BillApp.toast(`Hãy chọn ít nhất 1 người cho món "${missingWho.name || "chưa đặt tên"}".`);
           return;
         }
+        if (itemizedTargetTotal > 0) {
+          const actualForeign = Math.round(computeDraftTotalForeign());
+          const diff = Math.abs(itemizedTargetTotal - actualForeign);
+          if (diff > 1) {
+            window.BillApp.toast(`Tổng chia theo món đang lệch ${U.formatCurrency(diff, draft.currency)} so với bill hóa đơn! Hãy chỉnh khớp rồi mới lưu.`);
+            return;
+          }
+        }
+        draft.printedTotal = itemizedTargetTotal > 0 ? itemizedTargetTotal : 0;
         draft.items = validItems.map((it) => ({
           ...it,
           name: (it.name || "Món").trim(),
