@@ -1941,7 +1941,8 @@
           </div>
         </div>
         <div class="fs-xs text-muted" style="margin:-2px 0 10px;line-height:1.45;">
-          <strong>Tối ưu:</strong> gộp nợ chéo, ít lần chuyển nhất · <strong>Trực tiếp:</strong> tính riêng từng bill. <em>(Tổng tiền mỗi người không đổi.)</em>
+          <strong>Tối ưu:</strong> gộp nợ chéo, ít lần chuyển nhất · <strong>Trực tiếp:</strong> tính riêng từng bill. <em>(Tổng tiền mỗi người không đổi.)</em><br />
+          <span style="opacity:0.9;">VD: A nợ B 100k, B nợ C 100k → <strong>Tối ưu:</strong> A trả thẳng C 100k (1 lần) · <strong>Trực tiếp:</strong> A→B, B→C (2 lần).</span>
         </div>
         <div class="divider"></div>
         <div class="row-between mt-2" style="padding-top:4px;">

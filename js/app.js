@@ -1948,7 +1948,8 @@ window.BillApp = (function () {
         </div>
       </div>
       <div class="fs-xs text-muted mb-3" style="margin-top:-6px;line-height:1.45;padding:0 4px;">
-        <strong>Tối ưu:</strong> gộp nợ chéo để số lần chuyển khoản ít nhất · <strong>Trực tiếp:</strong> tính riêng từng bill, dễ đối chiếu từng cặp. <em>(Tổng tiền nhận/trả của mỗi người luôn giống nhau.)</em>
+        <strong>Tối ưu:</strong> gộp nợ chéo để số lần chuyển khoản ít nhất · <strong>Trực tiếp:</strong> tính riêng từng bill, dễ đối chiếu từng cặp. <em>(Tổng tiền nhận/trả của mỗi người luôn giống nhau.)</em><br />
+        <span style="opacity:0.9;">VD: A nợ B 100k, B nợ C 100k → <strong>Tối ưu:</strong> A trả thẳng C 100k (1 lần) · <strong>Trực tiếp:</strong> A→B, B→C (2 lần).</span>
       </div>
 
       ${debts.length ? `
