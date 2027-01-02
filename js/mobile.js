@@ -1011,7 +1011,7 @@
       state = S.resetToDemo();
       applyTheme();
       render();
-      toast("Đã nạp nhóm Edit Name! (6 thành viên kèm STK VietQR)!");
+      toast("Đã nạp nhóm Thằng nào trả? (6 thành viên kèm STK VietQR)!");
     });
   }
 
@@ -2314,7 +2314,7 @@
         <input type="file" accept=".json,application/json" id="m-restore-input" style="display:none;" />
         <button type="button" class="m-menu-item" id="m-act-demo">
           <span class="m-menu-ico">🔄</span>
-          <div class="m-menu-text flex-1"><strong>Nạp lại dữ liệu mẫu</strong><span>Edit Name! (6 thành viên kèm ngân hàng &amp; STK)</span></div>
+          <div class="m-menu-text flex-1"><strong>Nạp lại dữ liệu mẫu</strong><span>Thằng nào trả? (6 thành viên kèm ngân hàng &amp; STK)</span></div>
           <span class="text-muted">›</span>
         </button>
         <button type="button" class="m-menu-item" id="m-act-wipe">
@@ -2435,7 +2435,7 @@
     body.querySelector("#m-act-demo")?.addEventListener("click", () => {
       openConfirmSheet({
         title: "Nạp lại dữ liệu mẫu?",
-        message: "Dữ liệu hiện tại sẽ được thay thế bằng nhóm mặc định Edit Name! (Trung, Tài, Sơn, Ý, Huy, Huân kèm STK VietQR — có thể bấm Hoàn tác ngay sau đó).",
+        message: "Dữ liệu hiện tại sẽ được thay thế bằng nhóm mặc định Thằng nào trả? (Trung, Tài, Sơn, Ý, Huy, Huân kèm STK VietQR — có thể bấm Hoàn tác ngay sau đó).",
         confirmLabel: "Nạp dữ liệu mẫu",
         onConfirm: () => {
           S.snapshot(state);
@@ -2444,7 +2444,7 @@
           ui.tab = "more";
           ui.subview = "members";
           render();
-          toast("Đã nạp nhóm Edit Name! (6 thành viên + STK)!", { onUndo: undoLastAction });
+          toast("Đã nạp nhóm Thằng nào trả? (6 thành viên + STK)!", { onUndo: undoLastAction });
         },
       });
     });
@@ -2749,7 +2749,7 @@
 
       <div class="stack-sm mb-3">
         <button type="button" class="btn btn-primary btn-block" id="m-add-member">＋ Thêm thành viên mới</button>
-        <button type="button" class="btn btn-soft btn-block" id="m-mem-load-demo">🔄 Nạp dữ liệu mẫu (Edit Name! · 6 người)</button>
+        <button type="button" class="btn btn-soft btn-block" id="m-mem-load-demo">🔄 Nạp dữ liệu mẫu (Thằng nào trả? · 6 người)</button>
       </div>
 
       <div class="m-filter-row" id="m-member-filter-pills">
@@ -2832,8 +2832,8 @@
 
     body.querySelector("#m-mem-load-demo")?.addEventListener("click", () => {
       openConfirmSheet({
-        title: "Nạp nhóm mẫu Edit Name!?",
-        message: "Dữ liệu hiện tại sẽ được thay bằng nhóm Edit Name! với 6 thành viên (Trung, Tài, Sơn, Ý, Huy, Huân) đã điền sẵn ngân hàng & STK VietQR (có thể Hoàn tác).",
+        title: "Nạp nhóm mẫu Thằng nào trả??",
+        message: "Dữ liệu hiện tại sẽ được thay bằng nhóm Thằng nào trả? với 6 thành viên (Trung, Tài, Sơn, Ý, Huy, Huân) đã điền sẵn ngân hàng & STK VietQR (có thể Hoàn tác).",
         confirmLabel: "Nạp dữ liệu mẫu",
         onConfirm: () => {
           S.snapshot(state);
@@ -2842,7 +2842,7 @@
           ui.tab = "more";
           ui.subview = "members";
           render();
-          toast("Đã nạp nhóm Edit Name! (6 thành viên + STK)!", { onUndo: undoLastAction });
+          toast("Đã nạp nhóm Thằng nào trả? (6 thành viên + STK)!", { onUndo: undoLastAction });
         },
       });
     });

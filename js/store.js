@@ -20,7 +20,7 @@ window.BillStore = (function () {
   function createDemoState() {
     const sample = {
       id: "grp_mau",
-      name: "Edit Name!",
+      name: "Thằng nào trả?",
       emoji: "🍻",
       color: "#0f766e",
       description: "Nhóm mặc định 6 thành viên đã điền sẵn ngân hàng & STK VietQR",
@@ -43,7 +43,7 @@ window.BillStore = (function () {
       expenses: [],
       settlements: [],
       activity: [
-        { id: "act_m1", icon: "👥", text: "Đã nạp nhóm Edit Name! với 6 thành viên kèm STK VietQR", ts: Date.now() },
+        { id: "act_m1", icon: "👥", text: "Đã nạp nhóm Thằng nào trả? với 6 thành viên kèm STK VietQR", ts: Date.now() },
       ],
     };
 

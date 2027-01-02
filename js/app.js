@@ -2673,15 +2673,15 @@ window.BillApp = (function () {
     document.getElementById("add-member-btn")?.addEventListener("click", () => openMemberEditor(group, null));
     document.getElementById("mem-load-demo-btn")?.addEventListener("click", () => {
       openConfirmModal({
-        title: "Nạp nhóm mẫu Edit Name!?",
-        message: "Toàn bộ dữ liệu hiện tại sẽ được thay bằng nhóm Edit Name! gồm 6 thành viên (Trung, Tài, Sơn, Ý, Huy, Huân) đã điền sẵn ngân hàng & STK VietQR.",
+        title: "Nạp nhóm mẫu Thằng nào trả??",
+        message: "Toàn bộ dữ liệu hiện tại sẽ được thay bằng nhóm Thằng nào trả? gồm 6 thành viên (Trung, Tài, Sơn, Ý, Huy, Huân) đã điền sẵn ngân hàng & STK VietQR.",
         confirmLabel: "Nạp dữ liệu mẫu",
         onConfirm: () => {
           S.snapshot(state);
           state = S.resetToDemo();
           applyTheme(state.theme);
           render();
-          toast("Đã nạp nhóm Edit Name! (6 thành viên + STK) ✓", { undo: true });
+          toast("Đã nạp nhóm Thằng nào trả? (6 thành viên + STK) ✓", { undo: true });
         },
       });
     });
@@ -3452,14 +3452,14 @@ window.BillApp = (function () {
     document.getElementById("btn-reset-demo").onclick = () => {
       openConfirmModal({
         title: "Khôi phục dữ liệu mẫu?",
-        message: "Toàn bộ dữ liệu hiện tại sẽ được thay bằng nhóm Edit Name! gồm 6 thành viên (Trung, Tài, Sơn, Ý, Huy, Huân) kèm ngân hàng & STK VietQR.",
+        message: "Toàn bộ dữ liệu hiện tại sẽ được thay bằng nhóm Thằng nào trả? gồm 6 thành viên (Trung, Tài, Sơn, Ý, Huy, Huân) kèm ngân hàng & STK VietQR.",
         confirmLabel: "Khôi phục mẫu",
         onConfirm: () => {
           S.snapshot(state);
           state = S.resetToDemo();
           applyTheme(state.theme);
           render();
-          toast("Đã nạp nhóm Edit Name! (6 thành viên + STK) ✓", { undo: true });
+          toast("Đã nạp nhóm Thằng nào trả? (6 thành viên + STK) ✓", { undo: true });
         },
       });
     };
