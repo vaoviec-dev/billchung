@@ -2100,6 +2100,10 @@ window.BillApp = (function () {
                       <div class="debt-amount money">${U.formatVND(displayAmt)}</div>
                       ${isRounded ? `<div class="fs-xs text-muted money">(Làm tròn từ ${U.formatVND(exactAmt)})</div>` : ""}
                     </div>
+                    <label class="row no-print" style="gap:6px;cursor:pointer;padding:6px 10px;border-radius:var(--radius-sm);border:1px solid var(--border-default);background:var(--bg-surface);font-size:0.8rem;font-weight:700;user-select:none;" title="Tích chọn nếu người này đã trả — app sẽ tự tính lại số tiền">
+                      <input type="checkbox" data-quick-paid-idx="${idx}" style="width:16px;height:16px;accent-color:#16a34a;cursor:pointer;margin:0;" />
+                      <span>Đã trả</span>
+                    </label>
                     <button type="button" class="btn btn-sm btn-secondary no-print" data-remind-idx="${idx}" title="Tạo tin nhắn nhắc nợ tinh tế gửi Zalo">💬 Nhắc 1-1</button>
                     <button type="button" class="btn btn-sm btn-primary no-print" data-settle-idx="${idx}">💸 Thanh toán / VietQR</button>
                   </div>
@@ -2120,6 +2124,34 @@ window.BillApp = (function () {
       };
       document.getElementById("clear-debt-filters")?.addEventListener("click", resetDebts);
       document.getElementById("reset-debt-filters")?.addEventListener("click", resetDebts);
+
+      wrap.querySelectorAll("[data-quick-paid-idx]").forEach((cb) => {
+        cb.onchange = () => {
+          if (!cb.checked) return;
+          const debt = debts[Number(cb.dataset.quickPaidIdx)];
+          if (!debt) return;
+          const exactAmt = Math.round(Number(debt.amount) || 0);
+          const displayAmt = getDisplayDebtAmount(exactAmt);
+          const fm = memberMap[debt.from]?.name || "?";
+          const tm = memberMap[debt.to]?.name || "?";
+          S.snapshot(state);
+          group.settlements = group.settlements || [];
+          group.settlements.unshift({
+            id: U.uid("st"),
+            from: debt.from,
+            to: debt.to,
+            amount: displayAmt,
+            method: "VietQR",
+            date: U.todayISO(),
+            note: "Tích nhanh đã trả",
+            createdAt: Date.now(),
+          });
+          S.logActivity(group, "✅", `${fm} đã trả ${U.formatVND(displayAmt)} cho ${tm}`);
+          persist();
+          render();
+          toast(`✓ ${fm} đã trả ${tm} ${U.formatVND(displayAmt)}!`, { undo: true });
+        };
+      });
 
       wrap.querySelectorAll("[data-remind-idx]").forEach((btn) => {
         btn.onclick = () => {
@@ -2180,12 +2212,15 @@ window.BillApp = (function () {
           <div class="stack-sm">
             ${visible.map((st) => `
               <div class="row-between" style="padding:10px 12px;border-radius:var(--radius-sm);background:var(--bg-surface-muted);gap:10px;">
-                <div style="min-width:0;flex:1;">
-                  <div class="fs-sm fw-700">
-                    ${U.escapeHTML(memberMap[st.from]?.name || "?")} → ${U.escapeHTML(memberMap[st.to]?.name || "?")}
-                    <span class="badge badge-success" style="margin-left:4px;">${U.escapeHTML(st.method || "Chuyển khoản")}</span>
+                <div class="row" style="gap:9px;min-width:0;flex:1;align-items:flex-start;">
+                  <input type="checkbox" checked data-toggle-unpaid-st="${st.id}" class="no-print" title="Bỏ tích nếu chưa trả — sẽ tự tính lại công nợ" style="width:18px;height:18px;accent-color:#16a34a;cursor:pointer;flex-shrink:0;margin:2px 0 0;" />
+                  <div style="min-width:0;flex:1;">
+                    <div class="fs-sm fw-700">
+                      ${U.escapeHTML(memberMap[st.from]?.name || "?")} <span class="text-muted fw-600">đã trả</span> ${U.escapeHTML(memberMap[st.to]?.name || "?")}
+                      <span class="badge badge-success" style="margin-left:4px;">${U.escapeHTML(st.method || "Chuyển khoản")}</span>
+                    </div>
+                    <div class="fs-xs text-muted">${U.formatDate(st.date)}${st.note ? ` · ${U.escapeHTML(st.note)}` : ""}</div>
                   </div>
-                  <div class="fs-xs text-muted">${U.formatDate(st.date)}${st.note ? ` · ${U.escapeHTML(st.note)}` : ""}</div>
                 </div>
                 <div class="row" style="gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
                   <strong class="money text-pos fs-sm">${U.formatVND(st.amount)}</strong>
@@ -2206,6 +2241,21 @@ window.BillApp = (function () {
         const smd = document.getElementById("settle-method-filter");
         if (smd) smd.value = "all";
         drawSettlementsList();
+      });
+      wrap.querySelectorAll("[data-toggle-unpaid-st]").forEach((cb) => {
+        cb.onchange = () => {
+          if (cb.checked) return;
+          const st = (group.settlements || []).find((x) => x.id === cb.dataset.toggleUnpaidSt);
+          if (!st) return;
+          const fm = memberMap[st.from]?.name || "?";
+          const tm = memberMap[st.to]?.name || "?";
+          S.snapshot(state);
+          group.settlements = group.settlements.filter((x) => x.id !== st.id);
+          S.logActivity(group, "↩️", `Bỏ tích đã trả: ${fm} → ${tm} (${U.formatVND(st.amount)})`);
+          persist();
+          render();
+          toast(`Đã hoàn lại nợ ${fm} → ${tm} (${U.formatVND(st.amount)})`, { undo: true });
+        };
       });
       wrap.querySelectorAll("[data-edit-st]").forEach((btn) => {
         btn.onclick = () => editSettlement(group, btn.dataset.editSt);

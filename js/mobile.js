@@ -2017,7 +2017,11 @@
                   : `<button type="button" class="badge badge-warning" data-fix-bank="${toM.id}" style="cursor:pointer;">＋ Thêm STK của ${U.escapeHTML(toM.name)}</button>`}
                 ${isMine ? `<span class="badge badge-primary">${d.from === me.id ? "Bạn cần trả" : "Bạn nhận lại"}</span>` : ""}
               </div>
-              <div class="m-debt-btns">
+              <div class="m-debt-btns" style="align-items:center;">
+                <label class="row" style="gap:6px;cursor:pointer;padding:6px 10px;border-radius:10px;border:1px solid var(--border-default);background:var(--bg-surface);font-size:0.78rem;font-weight:700;user-select:none;flex-shrink:0;">
+                  <input type="checkbox" data-quick-paid-idx="${origIdx}" style="width:16px;height:16px;accent-color:#16a34a;cursor:pointer;margin:0;" />
+                  <span>Đã trả</span>
+                </label>
                 <button type="button" class="btn btn-sm btn-secondary" data-remind-idx="${origIdx}">💬 Nhắc 1-1</button>
                 <button type="button" class="btn btn-sm btn-primary" data-settle-idx="${origIdx}">💸 VietQR</button>
               </div>
@@ -2076,9 +2080,12 @@
             const isLast = idx === filteredSettlements.length - 1;
             return `
               <div class="row-between" style="padding:10px 0;${isLast ? "" : "border-bottom:1px solid var(--border-subtle);"}gap:8px;flex-wrap:wrap;">
-                <div style="min-width:0;flex:1;">
-                  <div class="fs-sm fw-700">${U.escapeHTML(fm)} → ${U.escapeHTML(tm)}</div>
-                  <div class="fs-xs text-muted">${U.escapeHTML(U.formatDate(st.date))} · ${U.escapeHTML(st.method || "Chuyển khoản")}${st.note ? ` · ${U.escapeHTML(st.note)}` : ""}</div>
+                <div class="row" style="gap:9px;min-width:0;flex:1;align-items:flex-start;">
+                  <input type="checkbox" checked data-toggle-unpaid-st="${st.id}" title="Bỏ tích để hoàn lại công nợ (tự tính lại số tiền)" style="width:18px;height:18px;accent-color:#16a34a;cursor:pointer;flex-shrink:0;margin:2px 0 0;" />
+                  <div style="min-width:0;flex:1;">
+                    <div class="fs-sm fw-700">${U.escapeHTML(fm)} <span class="text-muted fw-600">đã trả</span> ${U.escapeHTML(tm)}</div>
+                    <div class="fs-xs text-muted">${U.escapeHTML(U.formatDate(st.date))} · ${U.escapeHTML(st.method || "Chuyển khoản")}${st.note ? ` · ${U.escapeHTML(st.note)}` : ""}</div>
+                  </div>
                 </div>
                 <div class="row" style="gap:6px;flex-shrink:0;">
                   <strong class="money text-pos fs-sm">${U.formatVND(st.amount)}</strong>
@@ -2188,6 +2195,50 @@
           },
           (payee) => openEditMemberBank(group, payee)
         );
+      });
+    });
+
+    body.querySelectorAll("[data-quick-paid-idx]").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        if (!cb.checked) return;
+        const d = activeDebts[Number(cb.dataset.quickPaidIdx)];
+        if (!d) return;
+        const origAmt = Math.round(d.amount);
+        const shownAmt = ui.round1k ? C.roundNearest(origAmt, 1000) : origAmt;
+        const fm = memberMap[d.from]?.name || "?";
+        const tm = memberMap[d.to]?.name || "?";
+        S.snapshot(state);
+        if (!group.settlements) group.settlements = [];
+        group.settlements.unshift({
+          id: U.uid("st"),
+          from: d.from,
+          to: d.to,
+          amount: shownAmt,
+          method: "VietQR",
+          date: U.todayISO(),
+          note: "Tích nhanh đã trả",
+          createdAt: Date.now(),
+        });
+        S.logActivity(group, "✅", `${fm} đã trả ${U.formatVND(shownAmt)} cho ${tm}`);
+        persist();
+        render();
+        toast(`✓ ${fm} đã trả ${tm} ${U.formatVND(shownAmt)}!`, { onUndo: undoLastAction });
+      });
+    });
+
+    body.querySelectorAll("[data-toggle-unpaid-st]").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        if (cb.checked) return;
+        const st = (group.settlements || []).find((x) => x.id === cb.dataset.toggleUnpaidSt);
+        if (!st) return;
+        const fm = memberMap[st.from]?.name || "?";
+        const tm = memberMap[st.to]?.name || "?";
+        S.snapshot(state);
+        group.settlements = group.settlements.filter((x) => x.id !== st.id);
+        S.logActivity(group, "↩️", `Bỏ tích đã trả: ${fm} → ${tm} (${U.formatVND(st.amount)})`);
+        persist();
+        render();
+        toast(`Đã hoàn lại nợ ${fm} → ${tm} (${U.formatVND(st.amount)})`, { onUndo: undoLastAction });
       });
     });
 
