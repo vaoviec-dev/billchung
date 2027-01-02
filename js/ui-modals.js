@@ -1114,6 +1114,7 @@ window.BillModals = (function () {
         appCode: myBankCode,
         toBankCode: toM.bankCode,
         accountNo: toM.accountNo,
+        accountName: toM.accountName || toM.name,
         amount,
         info: memo,
       }) : "";
@@ -1131,7 +1132,7 @@ window.BillModals = (function () {
                 <select class="select flex-1" id="st-my-bank" style="height:34px;font-size:0.78rem;min-width:130px;">
                   ${U.VN_BANKS.map((b) => `<option value="${b.code}" ${b.code === myBankCode ? "selected" : ""}>${b.code} — ${b.name}</option>`).join("")}
                 </select>
-                <a class="btn btn-sm btn-primary" id="st-open-bank-btn" href="${dlUrl}" target="_blank" rel="noopener" style="text-decoration:none;">🏦 Chuyển ngay</a>
+                <button type="button" class="btn btn-sm btn-primary" id="st-open-bank-btn">🏦 Chuyển ngay</button>
               </div>
               <div class="fs-xs text-muted mt-1" style="line-height:1.4;">Mở app ngân hàng đã chọn với STK, số tiền &amp; nội dung điền sẵn. Bạn chỉ cần xác nhận PIN/FaceID.</div>
             </div>
@@ -1225,16 +1226,29 @@ window.BillModals = (function () {
       }
       const myBankSel = document.getElementById("st-my-bank");
       const openBankBtn = document.getElementById("st-open-bank-btn");
-      if (myBankSel && openBankBtn) {
+      const getCurrentDlUrl = () => U.buildBankDeeplinkUrl({
+        appCode: myBankSel ? myBankSel.value : (U.getMyBankApp ? U.getMyBankApp() : "MB"),
+        toBankCode: toM.bankCode,
+        accountNo: toM.accountNo,
+        accountName: toM.accountName || toM.name,
+        amount,
+        info: memo,
+      });
+      if (myBankSel) {
         myBankSel.onchange = () => {
           U.setMyBankApp(myBankSel.value);
-          openBankBtn.href = U.buildBankDeeplinkUrl({
-            appCode: myBankSel.value,
-            toBankCode: toM.bankCode,
-            accountNo: toM.accountNo,
-            amount,
-            info: memo,
-          });
+        };
+      }
+      if (openBankBtn) {
+        openBankBtn.onclick = () => {
+          const targetUrl = getCurrentDlUrl();
+          if (!targetUrl) {
+            window.BillApp?.toast?.("Chưa có thông tin ngân hàng người nhận.");
+            return;
+          }
+          // Same-window navigation lets iOS/Android Universal Link jump directly into the bank app
+          // instead of trapping the user in a blank target="_blank" browser tab.
+          window.location.href = targetUrl;
         };
       }
     }
@@ -2869,14 +2883,22 @@ window.BillModals = (function () {
     renderList();
   }
 
-  function getPendingNotifications(groups) {
+  function _normName(name) {
+    return U.removeDiacritics(String(name || "")).toLowerCase().trim();
+  }
+
+  function getPendingNotifications(groups, currentUserName = "") {
     const out = [];
+    const curKey = _normName(currentUserName);
     (groups || []).forEach((g) => {
       const mMap = {};
       (g.members || []).forEach((m) => { mMap[m.id] = m; });
       (g.settlements || []).forEach((st) => {
         if (st && st.status === "pending_confirm") {
-          out.push({ group: g, st, fromMember: mMap[st.from] || null, toMember: mMap[st.to] || null });
+          const toM = mMap[st.to] || null;
+          // Strictly filter to notifications addressed to the currently selected "Tôi: ..."
+          if (curKey && _normName(toM?.name) !== curKey) return;
+          out.push({ group: g, st, fromMember: mMap[st.from] || null, toMember: toM });
         }
       });
     });
@@ -2884,31 +2906,56 @@ window.BillModals = (function () {
     return out;
   }
 
-  function countPendingNotifications(groups) {
-    return getPendingNotifications(groups).length;
+  function countPendingNotifications(groups, currentUserName = "") {
+    return getPendingNotifications(groups, currentUserName).length;
+  }
+
+  function openIdentityConfirmPopup({ title, message, confirmLabel, onConfirm, onCancel }) {
+    const overlay = document.createElement("div");
+    overlay.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.58);display:flex;align-items:center;justify-content:center;padding:16px;";
+    overlay.innerHTML = `
+      <div style="background:var(--bg-surface,#fff);color:var(--text-primary,#0f172a);border-radius:18px;max-width:360px;width:100%;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.28);text-align:center;">
+        <div style="font-size:2rem;margin-bottom:6px;">🛡️</div>
+        <h3 style="margin:0 0 8px;font-size:1.05rem;font-weight:800;">${U.escapeHTML(title)}</h3>
+        <div class="fs-sm text-muted" style="line-height:1.5;margin-bottom:16px;">${message}</div>
+        <div class="row" style="gap:8px;">
+          <button type="button" class="btn btn-secondary flex-1" data-idc-cancel>Không phải</button>
+          <button type="button" class="btn btn-primary flex-1" data-idc-ok>${U.escapeHTML(confirmLabel || "Đúng, xác nhận")}</button>
+        </div>
+      </div>
+    `;
+    const done = () => overlay.remove();
+    overlay.querySelector("[data-idc-cancel]").onclick = () => { done(); if (onCancel) onCancel(); };
+    overlay.querySelector("[data-idc-ok]").onclick = () => { done(); if (onConfirm) onConfirm(); };
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) { done(); if (onCancel) onCancel(); } });
+    document.body.appendChild(overlay);
   }
 
   function openNotificationsModal(groups, callbacks = {}) {
-    const { activeGroupId, onConfirm, onReject, onReportPaid, onOpenVietQR } = callbacks;
+    const { activeGroupId, currentUserName = "", onConfirm, onReject, onReportPaid, onOpenVietQR } = callbacks;
     const allGroups = Array.isArray(groups) ? groups : [];
     let selectedGroupId = activeGroupId && allGroups.some((g) => g.id === activeGroupId)
       ? activeGroupId
       : (allGroups[0]?.id || "");
-    let modalTab = getPendingNotifications(allGroups).length > 0 ? "alerts" : "progress";
+    let modalTab = getPendingNotifications(allGroups, currentUserName).length > 0 ? "alerts" : "progress";
 
     function render() {
-      const pending = getPendingNotifications(allGroups);
+      const pending = getPendingNotifications(allGroups, currentUserName);
       const grp = allGroups.find((g) => g.id === selectedGroupId) || allGroups[0] || null;
       const summary = grp ? C.computeGroupSummary(grp) : null;
       const mMap = {};
       if (grp) (grp.members || []).forEach((m) => { mMap[m.id] = m; });
       const debts = grp && summary ? (summary.simplifiedDebts || []) : [];
 
-      const alertsHtml = pending.length === 0 ? `
+      const roleBanner = currentUserName
+        ? `<div class="fs-xs mb-2" style="padding:7px 10px;border-radius:10px;background:var(--color-primary-50,#f0fdfa);color:#0f766e;">👤 Đang xem vai trò <strong>Tôi: ${U.escapeHTML(currentUserName)}</strong> — chỉ hiện thông báo gửi tới bạn.</div>`
+        : `<div class="fs-xs mb-2" style="padding:7px 10px;border-radius:10px;background:var(--color-warning-50,#fffbeb);color:#92400e;">Chọn tên của bạn ở mục <strong>Tôi là ai?</strong> để lọc đúng thông báo cá nhân.</div>`;
+
+      const alertsHtml = roleBanner + (pending.length === 0 ? `
         <div class="card" style="text-align:center;padding:24px 16px;background:var(--bg-surface-muted);">
           <div style="font-size:2rem;margin-bottom:6px;">🎉</div>
-          <div class="fw-800">Không có thông báo chờ xác nhận</div>
-          <div class="fs-xs text-muted mt-1">Khi thành viên bấm <strong>Báo đã trả</strong>, thông báo sẽ hiện ngay ở đây để chủ nợ xác nhận.</div>
+          <div class="fw-800">Không có thông báo mới cho ${U.escapeHTML(currentUserName || "bạn")}</div>
+          <div class="fs-xs text-muted mt-1">Khi có ai đó bấm <strong>Báo đã trả</strong> gửi tới <strong>${U.escapeHTML(currentUserName || "bạn")}</strong>, thông báo sẽ hiện ngay tại đây.</div>
         </div>
       ` : `
         <div class="stack-sm">
@@ -2916,24 +2963,24 @@ window.BillModals = (function () {
             const fm = fromMember?.name || "?";
             const tm = toMember?.name || "?";
             return `
-              <div class="card" style="padding:12px 14px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.08);">
+              <div class="card" data-notif-card="${st.id}" data-notif-gid="${group.id}" data-notif-fm="${U.escapeHTML(fm)}" data-notif-tm="${U.escapeHTML(tm)}" data-notif-amt="${U.escapeHTML(U.formatVND(st.amount))}" style="padding:12px 14px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.08);cursor:pointer;">
                 <div class="row-between" style="gap:8px;align-items:flex-start;margin-bottom:6px;">
                   <div style="min-width:0;flex:1;">
                     <span class="badge badge-warning" style="margin-bottom:4px;">${U.escapeHTML(group.emoji || "🧾")} ${U.escapeHTML(group.name)}</span>
                     <div class="fs-sm fw-800">${U.escapeHTML(fm)} <span class="text-muted fw-600">báo đã trả</span> ${U.escapeHTML(tm)}</div>
-                    <div class="fs-xs text-muted mt-1">${U.escapeHTML(U.formatDate(st.date))} · ${U.escapeHTML(st.method || "Chuyển khoản")}</div>
+                    <div class="fs-xs text-muted mt-1">${U.escapeHTML(U.formatDate(st.date))} · ${U.escapeHTML(st.method || "Chuyển khoản")} · <em>Chạm để xác nhận</em></div>
                   </div>
                   <strong class="money text-warn" style="font-size:1.05rem;flex-shrink:0;">${U.formatVND(st.amount)}</strong>
                 </div>
                 <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;">
-                  <button type="button" class="btn btn-xs btn-primary flex-1" data-notif-confirm="${st.id}" data-notif-gid="${group.id}">✅ ${U.escapeHTML(tm)} xác nhận đã nhận</button>
+                  <button type="button" class="btn btn-xs btn-primary flex-1" data-notif-confirm="${st.id}" data-notif-gid="${group.id}" data-notif-fm="${U.escapeHTML(fm)}" data-notif-tm="${U.escapeHTML(tm)}" data-notif-amt="${U.escapeHTML(U.formatVND(st.amount))}">✅ Xác nhận đã nhận</button>
                   <button type="button" class="btn btn-xs btn-danger-soft" data-notif-reject="${st.id}" data-notif-gid="${group.id}">↩ Chưa nhận</button>
                 </div>
               </div>
             `;
           }).join("")}
         </div>
-      `;
+      `);
 
       let progressHtml = "";
       if (!grp || !(grp.members || []).length) {
@@ -3046,16 +3093,32 @@ window.BillModals = (function () {
       root.querySelector("#notif-tab-progress")?.addEventListener("click", () => { modalTab = "progress"; render(); });
       root.querySelector("#notif-grp-sel")?.addEventListener("change", (e) => { selectedGroupId = e.target.value; render(); });
 
+      const askConfirmReceipt = (gid, sid, fm, tm, amtTxt) => {
+        openIdentityConfirmPopup({
+          title: `Bạn có đúng là ${tm}?`,
+          message: `Xác nhận bạn là <strong>${U.escapeHTML(tm)}</strong> và đã nhận đủ <strong>${U.escapeHTML(amtTxt)}</strong> từ <strong>${U.escapeHTML(fm)}</strong>? Khoản nợ này sẽ được xóa ngay.`,
+          confirmLabel: `Đúng, tôi là ${tm}`,
+          onConfirm: () => {
+            if (onConfirm) onConfirm(gid, sid);
+            render();
+          },
+        });
+      };
+      root.querySelectorAll("[data-notif-card]").forEach((card) => {
+        card.onclick = (e) => {
+          if (e.target.closest("button")) return;
+          askConfirmReceipt(card.dataset.notifGid, card.dataset.notifCard, card.dataset.notifFm, card.dataset.notifTm, card.dataset.notifAmt);
+        };
+      });
       root.querySelectorAll("[data-notif-confirm]").forEach((btn) => {
-        btn.onclick = () => {
-          const gid = btn.dataset.notifGid;
-          const sid = btn.dataset.notifConfirm;
-          if (onConfirm) onConfirm(gid, sid);
-          render();
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          askConfirmReceipt(btn.dataset.notifGid, btn.dataset.notifConfirm, btn.dataset.notifFm, btn.dataset.notifTm, btn.dataset.notifAmt);
         };
       });
       root.querySelectorAll("[data-notif-reject]").forEach((btn) => {
-        btn.onclick = () => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
           const gid = btn.dataset.notifGid;
           const sid = btn.dataset.notifReject;
           if (onReject) onReject(gid, sid);
@@ -3065,8 +3128,19 @@ window.BillModals = (function () {
       root.querySelectorAll("[data-prog-report]").forEach((btn) => {
         btn.onclick = () => {
           const [gid, fromId, toId, amtStr] = btn.dataset.progReport.split("|");
-          if (onReportPaid) onReportPaid(gid, fromId, toId, Math.round(Number(amtStr) || 0));
-          render();
+          const g = allGroups.find((x) => x.id === gid);
+          const fm = g?.members?.find((m) => m.id === fromId)?.name || "?";
+          const tm = g?.members?.find((m) => m.id === toId)?.name || "?";
+          const amt = Math.round(Number(amtStr) || 0);
+          openIdentityConfirmPopup({
+            title: `Bạn có phải là ${fm}?`,
+            message: `Nếu đúng, thông báo đã trả <strong>${U.escapeHTML(U.formatVND(amt))}</strong> sẽ được gửi tới <strong>${U.escapeHTML(tm)}</strong> để xác nhận.`,
+            confirmLabel: `Đúng, tôi là ${fm}`,
+            onConfirm: () => {
+              if (onReportPaid) onReportPaid(gid, fromId, toId, amt);
+              render();
+            },
+          });
         };
       });
       root.querySelectorAll("[data-prog-qr]").forEach((btn) => {
@@ -3097,6 +3171,7 @@ window.BillModals = (function () {
     openGroupReminderModal,
     getPendingNotifications,
     countPendingNotifications,
+    openIdentityConfirmPopup,
     openNotificationsModal,
   };
 })();

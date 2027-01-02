@@ -253,18 +253,20 @@ window.BillUtils = (function () {
     try { localStorage.setItem(MY_BANK_KEY, String(code || "MB")); } catch {}
   }
 
-  function buildBankDeeplinkUrl({ appCode, toBankCode, accountNo, amount, info }) {
+  function buildBankDeeplinkUrl({ appCode, toBankCode, accountNo, accountName, amount, info }) {
     const toBank = getBank(toBankCode);
     if (!toBank || !accountNo) return "";
     const slug = BANK_APP_SLUGS[appCode] || BANK_APP_SLUGS.MB;
     const cleanAcc = String(accountNo).replace(/\s+/g, "");
     const amt = Math.max(0, Math.round(Number(amount) || 0));
     const memo = removeDiacritics(info || "").replace(/[^a-zA-Z0-9 ]/g, "").slice(0, 50).trim();
+    const bn = removeDiacritics(accountName || "").toUpperCase().slice(0, 40).trim();
     const params = new URLSearchParams();
     params.set("app", slug);
-    params.set("ba", `${cleanAcc}@${toBank.bin}`);
+    params.set("ba", `${cleanAcc}@${toBank.code.toLowerCase()}`);
     if (amt > 0) params.set("am", String(amt));
     if (memo) params.set("tn", memo);
+    if (bn) params.set("bn", bn);
     return `https://dl.vietqr.io/pay?${params.toString()}`;
   }
 

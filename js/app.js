@@ -997,7 +997,7 @@ window.BillApp = (function () {
           </div>
           <div class="row-wrap no-print">
             ${(() => {
-              const cnt = M.countPendingNotifications ? M.countPendingNotifications(state.groups) : 0;
+              const cnt = M.countPendingNotifications ? M.countPendingNotifications(state.groups, state.currentUserName) : 0;
               return `<button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.28);gap:6px;" id="dash-hero-notif">🔔 Thông báo ${cnt > 0 ? `<span style="background:#ef4444;color:#fff;border-radius:99px;padding:1px 6px;font-size:0.72rem;font-weight:800;">${cnt}</span>` : ""}</button>`;
             })()}
             <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.28);" id="dash-hero-quick">⚡ Chia bill nhanh</button>
@@ -1233,6 +1233,7 @@ window.BillApp = (function () {
     document.getElementById("dash-hero-notif")?.addEventListener("click", () => {
       M.openNotificationsModal(state.groups, {
         activeGroupId: state.activeGroupId,
+        currentUserName: state.currentUserName,
         onConfirm: (gid, sid) => {
           const g = state.groups.find((x) => x.id === gid);
           const st = g?.settlements?.find((x) => x.id === sid);
@@ -2212,25 +2213,33 @@ window.BillApp = (function () {
           const displayAmt = getDisplayDebtAmount(exactAmt);
           const fm = memberMap[debt.from]?.name || "?";
           const tm = memberMap[debt.to]?.name || "?";
-          S.snapshot(state);
-          group.settlements = group.settlements || [];
-          group.settlements.unshift({
-            id: U.uid("st"),
-            from: debt.from,
-            to: debt.to,
-            amount: displayAmt,
-            method: "VietQR",
-            date: U.todayISO(),
-            status: "pending_confirm",
-            note: "Đã gửi thông báo 1 lần — chờ chủ nợ xác nhận",
-            notifiedAt: Date.now(),
-            notifiedCount: 1,
-            createdAt: Date.now(),
+          cb.checked = false;
+          M.openIdentityConfirmPopup({
+            title: `Bạn có phải là ${fm}?`,
+            message: `Nếu đúng, thông báo đã trả <strong>${U.escapeHTML(U.formatVND(displayAmt))}</strong> sẽ được gửi tới <strong>${U.escapeHTML(tm)}</strong> để xác nhận.`,
+            confirmLabel: `Đúng, tôi là ${fm}`,
+            onConfirm: () => {
+              S.snapshot(state);
+              group.settlements = group.settlements || [];
+              group.settlements.unshift({
+                id: U.uid("st"),
+                from: debt.from,
+                to: debt.to,
+                amount: displayAmt,
+                method: "VietQR",
+                date: U.todayISO(),
+                status: "pending_confirm",
+                note: "Đã gửi thông báo 1 lần — chờ chủ nợ xác nhận",
+                notifiedAt: Date.now(),
+                notifiedCount: 1,
+                createdAt: Date.now(),
+              });
+              S.logActivity(group, "⏳", `${fm} báo đã trả ${U.formatVND(displayAmt)} cho ${tm} (chờ xác nhận)`);
+              persist();
+              render();
+              toast(`⏳ Đã gửi thông báo 1 lần cho ${tm} — chờ xác nhận!`, { undo: true });
+            },
           });
-          S.logActivity(group, "⏳", `${fm} báo đã trả ${U.formatVND(displayAmt)} cho ${tm} (chờ xác nhận)`);
-          persist();
-          render();
-          toast(`⏳ Đã gửi thông báo 1 lần cho ${tm} — chờ xác nhận!`, { undo: true });
         };
       });
 
@@ -2336,14 +2345,21 @@ window.BillApp = (function () {
           if (!st) return;
           const fm = memberMap[st.from]?.name || "?";
           const tm = memberMap[st.to]?.name || "?";
-          S.snapshot(state);
-          st.status = "confirmed";
-          st.note = "Chủ nợ đã xác nhận đã nhận tiền";
-          st.confirmedAt = Date.now();
-          S.logActivity(group, "✅", `${tm} đã xác nhận nhận ${U.formatVND(st.amount)} từ ${fm}`);
-          persist();
-          render();
-          toast(`✅ Đã xác nhận nhận tiền — đã xóa nợ ${fm} → ${tm}!`, { undo: true });
+          M.openIdentityConfirmPopup({
+            title: `Bạn có đúng là ${tm}?`,
+            message: `Xác nhận bạn là <strong>${U.escapeHTML(tm)}</strong> và đã nhận đủ <strong>${U.escapeHTML(U.formatVND(st.amount))}</strong> từ <strong>${U.escapeHTML(fm)}</strong>? Khoản nợ này sẽ được xóa ngay.`,
+            confirmLabel: `Đúng, tôi là ${tm}`,
+            onConfirm: () => {
+              S.snapshot(state);
+              st.status = "confirmed";
+              st.note = "Chủ nợ đã xác nhận đã nhận tiền";
+              st.confirmedAt = Date.now();
+              S.logActivity(group, "✅", `${tm} đã xác nhận nhận ${U.formatVND(st.amount)} từ ${fm}`);
+              persist();
+              render();
+              toast(`✅ Đã xác nhận nhận tiền — đã xóa nợ ${fm} → ${tm}!`, { undo: true });
+            },
+          });
         };
       });
       wrap.querySelectorAll("[data-toggle-unpaid-st]").forEach((cb) => {

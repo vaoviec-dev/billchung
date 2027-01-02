@@ -1215,7 +1215,7 @@
       { id: "archived", label: "Đã chốt" },
     ];
 
-    const notifCount = M.countPendingNotifications ? M.countPendingNotifications(state.groups) : 0;
+    const notifCount = M.countPendingNotifications ? M.countPendingNotifications(state.groups, state.currentUserName) : 0;
 
     body.innerHTML = `
       <div class="row-between mb-2" style="padding:8px 12px;border-radius:14px;background:var(--bg-surface);border:1px solid var(--border-subtle);gap:8px;">
@@ -1296,6 +1296,7 @@
     body.querySelector("#m-dash-notif-btn")?.addEventListener("click", () => {
       M.openNotificationsModal(state.groups, {
         activeGroupId: state.activeGroupId,
+        currentUserName: state.currentUserName,
         onConfirm: (gid, sid) => {
           const g = state.groups.find((x) => x.id === gid);
           const st = g?.settlements?.find((x) => x.id === sid);
@@ -2299,25 +2300,33 @@
         const shownAmt = ui.round1k ? C.roundNearest(origAmt, 1000) : origAmt;
         const fm = memberMap[d.from]?.name || "?";
         const tm = memberMap[d.to]?.name || "?";
-        S.snapshot(state);
-        if (!group.settlements) group.settlements = [];
-        group.settlements.unshift({
-          id: U.uid("st"),
-          from: d.from,
-          to: d.to,
-          amount: shownAmt,
-          method: "VietQR",
-          date: U.todayISO(),
-          status: "pending_confirm",
-          note: "Đã gửi thông báo 1 lần — chờ chủ nợ xác nhận",
-          notifiedAt: Date.now(),
-          notifiedCount: 1,
-          createdAt: Date.now(),
+        cb.checked = false;
+        M.openIdentityConfirmPopup({
+          title: `Bạn có phải là ${fm}?`,
+          message: `Nếu đúng, thông báo đã trả <strong>${U.escapeHTML(U.formatVND(shownAmt))}</strong> sẽ được gửi tới <strong>${U.escapeHTML(tm)}</strong> để xác nhận.`,
+          confirmLabel: `Đúng, tôi là ${fm}`,
+          onConfirm: () => {
+            S.snapshot(state);
+            if (!group.settlements) group.settlements = [];
+            group.settlements.unshift({
+              id: U.uid("st"),
+              from: d.from,
+              to: d.to,
+              amount: shownAmt,
+              method: "VietQR",
+              date: U.todayISO(),
+              status: "pending_confirm",
+              note: "Đã gửi thông báo 1 lần — chờ chủ nợ xác nhận",
+              notifiedAt: Date.now(),
+              notifiedCount: 1,
+              createdAt: Date.now(),
+            });
+            S.logActivity(group, "⏳", `${fm} báo đã trả ${U.formatVND(shownAmt)} cho ${tm} (chờ xác nhận)`);
+            persist();
+            render();
+            toast(`⏳ Đã gửi thông báo 1 lần cho ${tm} — chờ xác nhận!`, { onUndo: undoLastAction });
+          },
         });
-        S.logActivity(group, "⏳", `${fm} báo đã trả ${U.formatVND(shownAmt)} cho ${tm} (chờ xác nhận)`);
-        persist();
-        render();
-        toast(`⏳ Đã gửi thông báo 1 lần cho ${tm} — chờ xác nhận!`, { onUndo: undoLastAction });
       });
     });
 
@@ -2327,14 +2336,21 @@
         if (!st) return;
         const fm = memberMap[st.from]?.name || "?";
         const tm = memberMap[st.to]?.name || "?";
-        S.snapshot(state);
-        st.status = "confirmed";
-        st.note = "Chủ nợ đã xác nhận đã nhận tiền";
-        st.confirmedAt = Date.now();
-        S.logActivity(group, "✅", `${tm} đã xác nhận nhận ${U.formatVND(st.amount)} từ ${fm}`);
-        persist();
-        render();
-        toast(`✅ Đã xác nhận nhận tiền — đã xóa nợ ${fm} → ${tm}!`, { onUndo: undoLastAction });
+        M.openIdentityConfirmPopup({
+          title: `Bạn có đúng là ${tm}?`,
+          message: `Xác nhận bạn là <strong>${U.escapeHTML(tm)}</strong> và đã nhận đủ <strong>${U.escapeHTML(U.formatVND(st.amount))}</strong> từ <strong>${U.escapeHTML(fm)}</strong>? Khoản nợ này sẽ được xóa ngay.`,
+          confirmLabel: `Đúng, tôi là ${tm}`,
+          onConfirm: () => {
+            S.snapshot(state);
+            st.status = "confirmed";
+            st.note = "Chủ nợ đã xác nhận đã nhận tiền";
+            st.confirmedAt = Date.now();
+            S.logActivity(group, "✅", `${tm} đã xác nhận nhận ${U.formatVND(st.amount)} từ ${fm}`);
+            persist();
+            render();
+            toast(`✅ Đã xác nhận nhận tiền — đã xóa nợ ${fm} → ${tm}!`, { onUndo: undoLastAction });
+          },
+        });
       });
     });
 
