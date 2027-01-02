@@ -473,6 +473,10 @@ window.BillApp = (function () {
       group.currency = payload.currency;
       group.fundEnabled = payload.fundEnabled;
       group.fundTargetPerMember = payload.fundTargetPerMember;
+      if (Array.isArray(payload.members)) {
+        group.members = payload.members;
+        syncCurrentUserName();
+      }
       S.logActivity(group, "⚙️", `Cập nhật cài đặt nhóm "${group.name}"`);
       persist();
       render();

@@ -1167,6 +1167,77 @@ window.BillModals = (function () {
     const isEdit = Boolean(existingGroup);
     let emoji = existingGroup?.emoji || "🍜";
     let color = existingGroup?.color || U.AVATAR_COLORS[0];
+    let draftMembers = isEdit ? (existingGroup?.members || []).map((m) => ({ ...m })) : [];
+
+    function normMemKey(n) {
+      return U.removeDiacritics(String(n || "")).toLowerCase().trim();
+    }
+
+    function isMemberBusy(mid) {
+      if (!isEdit || !existingGroup) return false;
+      const inExp = (existingGroup.expenses || []).some((e) =>
+        (e.payers || []).some((p) => p.memberId === mid && Number(p.amount) > 0) ||
+        (e.participants || []).includes(mid) ||
+        (e.items || []).some((it) => (it.memberIds || []).includes(mid))
+      );
+      if (inExp) return true;
+      if ((existingGroup.fundContributions || []).some((fc) => fc.memberId === mid)) return true;
+      if ((existingGroup.settlements || []).some((st) => st.from === mid || st.to === mid)) return true;
+      return false;
+    }
+
+    function renderEditMembersSection() {
+      const contacts = window.BillStore?.loadContacts?.() || [];
+      const curKeys = new Set(draftMembers.map((m) => normMemKey(m.name)));
+      const availContacts = contacts.filter((c) => !curKeys.has(normMemKey(c.name)));
+      return `
+        <div class="stack-sm">
+          <div class="row-between">
+            <label class="form-label" style="margin:0;">Thành viên trong nhóm (${draftMembers.length})</label>
+          </div>
+          ${draftMembers.length === 0 ? `
+            <div class="fs-xs text-muted" style="padding:8px 10px;border:1px dashed var(--border-strong);border-radius:var(--radius-sm);">
+              Chưa có thành viên nào — chọn từ Danh bạ quen hoặc thêm thành viên phát sinh bên dưới.
+            </div>
+          ` : `
+            <div class="row-wrap" style="gap:6px;">
+              ${draftMembers.map((m) => {
+                const busy = isMemberBusy(m.id);
+                const hasBank = Boolean(m.bankCode && m.accountNo);
+                return `
+                  <span class="chip-toggle selected" style="padding:5px 8px 5px 10px;gap:6px;">
+                    <span>${hasBank ? "🏦 " : ""}${U.escapeHTML(m.name)}</span>
+                    ${busy
+                      ? `<span title="Đã có giao dịch, không thể bỏ" style="font-size:0.72rem;opacity:0.85;">🔒</span>`
+                      : `<button type="button" data-grp-rm-mem="${m.id}" aria-label="Bỏ ${U.escapeHTML(m.name)}" style="background:none;border:none;color:inherit;font-weight:800;cursor:pointer;padding:0 2px;line-height:1;">✕</button>`}
+                  </span>
+                `;
+              }).join("")}
+            </div>
+          `}
+
+          ${availContacts.length ? `
+            <div style="padding:10px 12px;background:var(--bg-surface-muted);border-radius:var(--radius-md);">
+              <div class="row-between mb-1" style="gap:6px;">
+                <span class="fs-xs fw-700 text-muted">📒 Thêm nhanh từ Danh bạ &amp; STK quen (${availContacts.length}):</span>
+                ${availContacts.length > 1 ? `<button type="button" class="btn btn-xs btn-soft" id="grp-add-all-ct">＋ Thêm tất cả</button>` : ""}
+              </div>
+              <div class="row-wrap mt-1" style="gap:6px;">
+                ${availContacts.map((c) => `<button type="button" class="quick-pill" data-grp-add-ct="${c.id}">${c.bankCode && c.accountNo ? "🏦 " : "＋ "}${U.escapeHTML(c.name)}</button>`).join("")}
+              </div>
+            </div>
+          ` : ""}
+
+          <div>
+            <div class="fs-xs fw-700 text-muted mb-1">＋ Thêm thành viên phát sinh (chưa có trong Danh bạ)</div>
+            <div class="row" style="gap:6px;">
+              <input class="input flex-1" id="grp-extra-mem-input" placeholder="Nhập tên (VD: Minh, Lan...)" style="height:36px;" />
+              <button type="button" class="btn btn-sm btn-secondary" id="grp-extra-mem-btn">＋ Thêm</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
 
     const html = `
       <div class="modal-head">
@@ -1222,7 +1293,7 @@ window.BillModals = (function () {
             ` : ""}
             <span class="form-hint">Thành viên có trong Danh bạ sẽ tự điền sẵn số tài khoản VietQR.</span>
           </div>`;
-        })() : ""}
+        })() : `<div class="form-group" id="grp-edit-members-wrap">${renderEditMembersSection()}</div>`}
 
         <div class="card" style="padding:14px;background:var(--bg-surface-muted);">
           <label class="row" style="cursor:pointer;gap:10px;">
@@ -1251,6 +1322,94 @@ window.BillModals = (function () {
         if (nameEl) { nameEl.focus(); nameEl.select(); }
       }, 60);
     }
+
+    function bindEditMembersEvents() {
+      const wrap = document.getElementById("grp-edit-members-wrap");
+      if (!wrap) return;
+      const refreshEditMembers = () => {
+        wrap.innerHTML = renderEditMembersSection();
+        bindEditMembersEvents();
+      };
+      wrap.querySelectorAll("[data-grp-rm-mem]").forEach((btn) => {
+        btn.onclick = () => {
+          const mid = btn.dataset.grpRmMem;
+          draftMembers = draftMembers.filter((m) => m.id !== mid);
+          refreshEditMembers();
+        };
+      });
+      wrap.querySelectorAll("[data-grp-add-ct]").forEach((btn) => {
+        btn.onclick = () => {
+          const contacts = window.BillStore?.loadContacts?.() || [];
+          const ct = contacts.find((c) => c.id === btn.dataset.grpAddCt);
+          if (!ct || draftMembers.some((m) => normMemKey(m.name) === normMemKey(ct.name))) return;
+          draftMembers.push({
+            id: U.uid("m"),
+            name: ct.name,
+            color: ct.color || U.AVATAR_COLORS[draftMembers.length % U.AVATAR_COLORS.length],
+            avatarEmoji: ct.avatarEmoji || "",
+            avatarImage: ct.avatarImage || "",
+            bankCode: ct.bankCode || "",
+            accountNo: ct.accountNo || "",
+            accountName: ct.accountName || "",
+          });
+          refreshEditMembers();
+        };
+      });
+      document.getElementById("grp-add-all-ct")?.addEventListener("click", () => {
+        const contacts = window.BillStore?.loadContacts?.() || [];
+        const curKeys = new Set(draftMembers.map((m) => normMemKey(m.name)));
+        contacts.forEach((ct) => {
+          if (curKeys.has(normMemKey(ct.name))) return;
+          curKeys.add(normMemKey(ct.name));
+          draftMembers.push({
+            id: U.uid("m"),
+            name: ct.name,
+            color: ct.color || U.AVATAR_COLORS[draftMembers.length % U.AVATAR_COLORS.length],
+            avatarEmoji: ct.avatarEmoji || "",
+            avatarImage: ct.avatarImage || "",
+            bankCode: ct.bankCode || "",
+            accountNo: ct.accountNo || "",
+            accountName: ct.accountName || "",
+          });
+        });
+        refreshEditMembers();
+      });
+      const addExtra = () => {
+        const inp = document.getElementById("grp-extra-mem-input");
+        if (!inp) return;
+        const names = inp.value.split(",").map((s) => s.trim()).filter(Boolean);
+        if (!names.length) {
+          window.BillApp.toast("Nhập tên thành viên phát sinh trước nhé.");
+          return;
+        }
+        let added = 0;
+        names.forEach((nm) => {
+          if (draftMembers.some((m) => normMemKey(m.name) === normMemKey(nm))) return;
+          const ct = window.BillStore?.findContactByName?.(nm);
+          draftMembers.push({
+            id: U.uid("m"),
+            name: ct ? ct.name : nm,
+            color: ct?.color || U.AVATAR_COLORS[draftMembers.length % U.AVATAR_COLORS.length],
+            avatarEmoji: ct?.avatarEmoji || "",
+            avatarImage: ct?.avatarImage || "",
+            bankCode: ct?.bankCode || "",
+            accountNo: ct?.accountNo || "",
+            accountName: ct?.accountName || "",
+          });
+          added++;
+        });
+        if (!added) {
+          window.BillApp.toast("Thành viên này đã có trong nhóm rồi.");
+          return;
+        }
+        refreshEditMembers();
+      };
+      document.getElementById("grp-extra-mem-btn")?.addEventListener("click", addExtra);
+      document.getElementById("grp-extra-mem-input")?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); addExtra(); }
+      });
+    }
+    bindEditMembersEvents();
     root.querySelectorAll("[data-grp-contact]").forEach((btn) => {
       btn.onclick = () => {
         const inp = document.getElementById("grp-members");
@@ -1318,6 +1477,8 @@ window.BillModals = (function () {
             accountName: ct?.accountName || "",
           };
         });
+      } else {
+        payload.members = draftMembers;
       }
       onSave(payload);
       close();
@@ -1890,6 +2051,94 @@ window.BillModals = (function () {
         if (nameEl) { nameEl.focus(); nameEl.select(); }
       }, 60);
     }
+
+    function bindEditMembersEvents() {
+      const wrap = document.getElementById("grp-edit-members-wrap");
+      if (!wrap) return;
+      const refreshEditMembers = () => {
+        wrap.innerHTML = renderEditMembersSection();
+        bindEditMembersEvents();
+      };
+      wrap.querySelectorAll("[data-grp-rm-mem]").forEach((btn) => {
+        btn.onclick = () => {
+          const mid = btn.dataset.grpRmMem;
+          draftMembers = draftMembers.filter((m) => m.id !== mid);
+          refreshEditMembers();
+        };
+      });
+      wrap.querySelectorAll("[data-grp-add-ct]").forEach((btn) => {
+        btn.onclick = () => {
+          const contacts = window.BillStore?.loadContacts?.() || [];
+          const ct = contacts.find((c) => c.id === btn.dataset.grpAddCt);
+          if (!ct || draftMembers.some((m) => normMemKey(m.name) === normMemKey(ct.name))) return;
+          draftMembers.push({
+            id: U.uid("m"),
+            name: ct.name,
+            color: ct.color || U.AVATAR_COLORS[draftMembers.length % U.AVATAR_COLORS.length],
+            avatarEmoji: ct.avatarEmoji || "",
+            avatarImage: ct.avatarImage || "",
+            bankCode: ct.bankCode || "",
+            accountNo: ct.accountNo || "",
+            accountName: ct.accountName || "",
+          });
+          refreshEditMembers();
+        };
+      });
+      document.getElementById("grp-add-all-ct")?.addEventListener("click", () => {
+        const contacts = window.BillStore?.loadContacts?.() || [];
+        const curKeys = new Set(draftMembers.map((m) => normMemKey(m.name)));
+        contacts.forEach((ct) => {
+          if (curKeys.has(normMemKey(ct.name))) return;
+          curKeys.add(normMemKey(ct.name));
+          draftMembers.push({
+            id: U.uid("m"),
+            name: ct.name,
+            color: ct.color || U.AVATAR_COLORS[draftMembers.length % U.AVATAR_COLORS.length],
+            avatarEmoji: ct.avatarEmoji || "",
+            avatarImage: ct.avatarImage || "",
+            bankCode: ct.bankCode || "",
+            accountNo: ct.accountNo || "",
+            accountName: ct.accountName || "",
+          });
+        });
+        refreshEditMembers();
+      });
+      const addExtra = () => {
+        const inp = document.getElementById("grp-extra-mem-input");
+        if (!inp) return;
+        const names = inp.value.split(",").map((s) => s.trim()).filter(Boolean);
+        if (!names.length) {
+          window.BillApp.toast("Nhập tên thành viên phát sinh trước nhé.");
+          return;
+        }
+        let added = 0;
+        names.forEach((nm) => {
+          if (draftMembers.some((m) => normMemKey(m.name) === normMemKey(nm))) return;
+          const ct = window.BillStore?.findContactByName?.(nm);
+          draftMembers.push({
+            id: U.uid("m"),
+            name: ct ? ct.name : nm,
+            color: ct?.color || U.AVATAR_COLORS[draftMembers.length % U.AVATAR_COLORS.length],
+            avatarEmoji: ct?.avatarEmoji || "",
+            avatarImage: ct?.avatarImage || "",
+            bankCode: ct?.bankCode || "",
+            accountNo: ct?.accountNo || "",
+            accountName: ct?.accountName || "",
+          });
+          added++;
+        });
+        if (!added) {
+          window.BillApp.toast("Thành viên này đã có trong nhóm rồi.");
+          return;
+        }
+        refreshEditMembers();
+      };
+      document.getElementById("grp-extra-mem-btn")?.addEventListener("click", addExtra);
+      document.getElementById("grp-extra-mem-input")?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); addExtra(); }
+      });
+    }
+    bindEditMembersEvents();
     root.querySelectorAll("[data-mode]").forEach((btn) => {
       btn.onclick = () => {
         useSimplified = btn.dataset.mode === "s";
