@@ -1439,18 +1439,17 @@ window.BillModals = (function () {
 
         ${!isEdit ? (() => {
           const contacts = window.BillStore?.loadContacts?.() || [];
-          const prefillNames = contacts.map((c) => c.name).join(", ");
           return `
           <div class="form-group">
             <div class="row-between mb-1">
               <label class="form-label" style="margin:0;">Thành viên ban đầu (cách nhau bởi dấu phẩy) *</label>
-              ${contacts.length ? `<button type="button" class="btn btn-xs btn-ghost" id="grp-clear-members" style="padding:2px 6px;">Xóa hết</button>` : ""}
+              ${contacts.length ? `<div class="row" style="gap:6px;"><button type="button" class="btn btn-xs btn-soft" id="grp-select-all-members" style="padding:2px 7px;">Chọn tất cả</button><button type="button" class="btn btn-xs btn-ghost" id="grp-clear-members" style="padding:2px 6px;">Xóa hết</button></div>` : ""}
             </div>
-            <input class="input" id="grp-members" placeholder="VD: Trung,Tài,Ý,Sơn,Huân,Huy" value="${U.escapeHTML(prefillNames)}" />
+            <input class="input" id="grp-members" placeholder="VD: Trung,Tài,Ý,Sơn,Huân,Huy" value="" />
             ${contacts.length ? `
-              <div class="fs-xs text-muted mt-1">Đã điền sẵn từ <strong>Danh bạ quen</strong> (chạm để thêm lại nếu lỡ xóa):</div>
-              <div class="row-wrap mt-1" style="gap:6px;">
-                ${contacts.map((c) => `<button type="button" class="quick-pill" data-grp-contact="${U.escapeHTML(c.name)}">${c.bankCode && c.accountNo ? "🏦 " : ""}${U.escapeHTML(c.name)}</button>`).join("")}
+              <div class="fs-xs text-muted mt-2">Chạm chọn thành viên có trong nhóm (tự kèm STK VietQR):</div>
+              <div class="row-wrap mt-1" style="gap:6px;" id="grp-contacts-grid">
+                ${contacts.map((c) => `<button type="button" class="chip-toggle" data-grp-contact="${U.escapeHTML(c.name)}" style="padding:6px 11px;font-size:0.8rem;border-radius:99px;">${c.bankCode && c.accountNo ? "🏦 " : ""}${U.escapeHTML(c.name)}</button>`).join("")}
               </div>
             ` : ""}
             <span class="form-hint">Thành viên có trong Danh bạ sẽ tự điền sẵn số tài khoản VietQR.</span>
@@ -1478,9 +1477,31 @@ window.BillModals = (function () {
     `;
 
     const root = mount(html);
+    const syncGrpContactChips = () => {
+      const inp = document.getElementById("grp-members");
+      const curSet = new Set(
+        (inp?.value || "").split(",").map((s) => U.removeDiacritics(s).toLowerCase().trim()).filter(Boolean)
+      );
+      root.querySelectorAll("[data-grp-contact]").forEach((btn) => {
+        const key = U.removeDiacritics(btn.dataset.grpContact || "").toLowerCase().trim();
+        const active = curSet.has(key);
+        btn.classList.toggle("selected", active);
+        btn.style.background = active ? "#0d9488" : "";
+        btn.style.color = active ? "#fff" : "";
+        btn.style.borderColor = active ? "#0d9488" : "";
+      });
+    };
+    document.getElementById("grp-members")?.addEventListener("input", syncGrpContactChips);
+    document.getElementById("grp-select-all-members")?.addEventListener("click", () => {
+      const inp = document.getElementById("grp-members");
+      if (!inp) return;
+      const allNames = Array.from(root.querySelectorAll("[data-grp-contact]")).map((b) => b.dataset.grpContact);
+      inp.value = allNames.join(", ");
+      syncGrpContactChips();
+    });
     document.getElementById("grp-clear-members")?.addEventListener("click", () => {
       const inp = document.getElementById("grp-members");
-      if (inp) { inp.value = ""; inp.focus(); }
+      if (inp) { inp.value = ""; syncGrpContactChips(); inp.focus(); }
     });
     if (isEdit) {
       setTimeout(() => {
@@ -1582,12 +1603,15 @@ window.BillModals = (function () {
         if (!inp) return;
         const cur = inp.value.split(",").map((s) => s.trim()).filter(Boolean);
         const nm = btn.dataset.grpContact;
-        if (!cur.some((x) => U.removeDiacritics(x).toLowerCase() === U.removeDiacritics(nm).toLowerCase())) {
-          cur.push(nm);
-          inp.value = cur.join(", ");
-        }
+        const nmKey = U.removeDiacritics(nm).toLowerCase().trim();
+        const idx = cur.findIndex((x) => U.removeDiacritics(x).toLowerCase().trim() === nmKey);
+        if (idx >= 0) cur.splice(idx, 1);
+        else cur.push(nm);
+        inp.value = cur.join(", ");
+        syncGrpContactChips();
       };
     });
+    syncGrpContactChips();
     root.querySelectorAll("[data-grp-preset]").forEach((btn) => {
       btn.onclick = () => {
         const nameEl = document.getElementById("grp-name");

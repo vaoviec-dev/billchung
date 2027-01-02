@@ -151,7 +151,8 @@ window.BillStore = (function () {
         if (Array.isArray(parsed)) return parsed;
       }
     } catch {}
-    return [];
+    // Fallback to pre-saved default friends so every new device has chips ready to tap
+    return DEMO_CONTACTS.map((c, idx) => ({ id: `ct_default_${idx}`, ...c }));
   }
 
   function saveContacts(list) {
@@ -240,6 +241,7 @@ window.BillStore = (function () {
   return {
     STORAGE_KEY,
     CONTACTS_KEY,
+    DEMO_CONTACTS,
     load,
     save,
     snapshot,
