@@ -3745,10 +3745,58 @@ window.BillApp = (function () {
     });
   }
 
+  function startLiveSync(roomCode) {
+    if (!window.BillCloud || !window.BillCloud.isConfigured() || !roomCode) return;
+    window.BillCloud.startRoomAutoPull(roomCode, (remoteGroup, code) => {
+      if (!remoteGroup || !remoteGroup.id) return;
+      if (document.getElementById("modal-root")?.innerHTML.trim()) return;
+      const idx = state.groups.findIndex((g) => g.id === remoteGroup.id);
+      const curStr = idx >= 0 ? JSON.stringify(state.groups[idx]) : "";
+      const nextStr = JSON.stringify(remoteGroup);
+      if (curStr === nextStr) return;
+      if (idx >= 0) state.groups[idx] = remoteGroup;
+      else state.groups.unshift(remoteGroup);
+      window.BillCloud.linkGroupRoom(remoteGroup.id, code);
+      S.save(state);
+      render();
+      toast(`🔄 Đã đồng bộ mới từ phòng ${code}`);
+    }, 4000);
+  }
+
+  async function checkRoomParam() {
+    if (!window.BillCloud || !window.BillCloud.isConfigured()) return;
+    const params = new URLSearchParams(location.search);
+    const paramRoom = params.get("room");
+    const roomCode = paramRoom
+      ? window.BillCloud.normalizeRoomCode(paramRoom)
+      : (state.activeGroupId ? window.BillCloud.getRoomCode(state.activeGroupId) : "");
+    if (!roomCode) return;
+    if (paramRoom) {
+      try {
+        const res = await window.BillCloud.pullRoom(roomCode);
+        if (res && res.data) {
+          const idx = state.groups.findIndex((g) => g.id === res.data.id);
+          if (idx >= 0) state.groups[idx] = res.data;
+          else state.groups.unshift(res.data);
+          state.activeGroupId = res.data.id;
+          state.activeView = "group";
+          window.BillCloud.linkGroupRoom(res.data.id, roomCode);
+          S.save(state);
+          render();
+          toast(`☁️ Đã kết nối phòng đồng bộ ${roomCode}!`);
+        }
+      } catch (err) {
+        console.warn("Could not pull room:", err);
+      }
+    }
+    startLiveSync(roomCode);
+  }
+
   function init() {
     bindShellEvents();
     render();
     checkShareHashImport();
+    checkRoomParam();
   }
 
   if (document.readyState === "loading") {
@@ -3764,6 +3812,7 @@ window.BillApp = (function () {
     openNewExpense,
     openCreateGroup,
     toggleTheme,
+    startLiveSync,
     getState: () => state,
   };
 })();

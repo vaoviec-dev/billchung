@@ -13,8 +13,8 @@ window.BillCloud = (function () {
 
   // Optional hardcoded defaults (can be set right before deploying to GitHub Pages!)
   const DEFAULT_CONFIG = {
-    supabaseUrl: "",
-    supabaseAnonKey: "",
+    supabaseUrl: "https://ibkbijlbskofpwgkojqv.supabase.co",
+    supabaseAnonKey: "sb_publishable_SpR27KzXVxCL7_oXyhW7jw_iaiXDw9L",
   };
 
   let syncTimer = null;
@@ -82,12 +82,23 @@ window.BillCloud = (function () {
   }
 
   function headers(cfg, extra = {}) {
-    return {
+    const sess = loadSession();
+    const h = {
       apikey: cfg.supabaseAnonKey,
-      Authorization: `Bearer ${cfg.supabaseAnonKey}`,
       "Content-Type": "application/json",
       ...extra,
     };
+    if (sess && sess.access_token) {
+      h.Authorization = `Bearer ${sess.access_token}`;
+    } else if (cfg.supabaseAnonKey && cfg.supabaseAnonKey.startsWith("eyJ")) {
+      h.Authorization = `Bearer ${cfg.supabaseAnonKey}`;
+    }
+    return h;
+  }
+
+  function buildRoomShareUrl(roomCode) {
+    const base = String(location.href || "").split("?")[0].split("#")[0];
+    return `${base}?room=${encodeURIComponent(normalizeRoomCode(roomCode))}`;
   }
 
   function stripHeavyData(group) {
@@ -622,5 +633,6 @@ window.BillCloud = (function () {
     startRoomAutoPull,
     stopRoomAutoPull,
     openAuthModal,
+    buildRoomShareUrl,
   };
 })();

@@ -2147,9 +2147,34 @@ window.BillModals = (function () {
       }
     };
     document.getElementById("gen-link-btn").onclick = async () => {
+      const btn = document.getElementById("gen-link-btn");
+      const inp = document.getElementById("share-link-input");
+      if (window.BillCloud && window.BillCloud.isConfigured()) {
+        const prevTxt = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "⏳ Đang đồng bộ...";
+        try {
+          const roomCode = window.BillCloud.getRoomCode(group.id) || window.BillCloud.generateRoomCode(group.name);
+          const myName = window.BillApp?.getState?.()?.currentUserName || "";
+          await window.BillCloud.pushGroup(group, { roomCode, summary: "Tạo link đồng bộ nhóm", updatedBy: myName });
+          window.BillCloud.linkGroupRoom(group.id, roomCode);
+          const url = window.BillCloud.buildRoomShareUrl(roomCode);
+          inp.value = url;
+          const ok = await U.copyText(url);
+          window.BillApp.toast(ok ? `Đã tạo & copy link đồng bộ trực tiếp (${roomCode})! Ai mở link đều tự cập nhật ✓` : `Đã tạo link đồng bộ (${roomCode})!`);
+          if (window.BillApp?.startLiveSync) window.BillApp.startLiveSync(roomCode);
+          btn.disabled = false;
+          btn.textContent = prevTxt;
+          return;
+        } catch (err) {
+          console.warn("Live sync share fallback to hash:", err);
+          btn.disabled = false;
+          btn.textContent = prevTxt;
+        }
+      }
       const hash = U.encodeShareHash(group);
       const url = `${location.href.split("#")[0]}${hash}`;
-      document.getElementById("share-link-input").value = url;
+      inp.value = url;
       const ok = await U.copyText(url);
       window.BillApp.toast(ok ? "Đã tạo & sao chép link chia sẻ!" : "Đã tạo link chia sẻ.");
     };
