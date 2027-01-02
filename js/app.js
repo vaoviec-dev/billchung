@@ -2081,7 +2081,7 @@ window.BillApp = (function () {
                   <div class="debt-flow">
                     ${U.renderAvatarHTML(fromM, { extraStyle: "border:none;" })}
                     <div style="min-width:0;">
-                      <div class="fw-800">${U.escapeHTML(fromM.name)} <span class="debt-arrow">→ trả cho</span> ${U.escapeHTML(toM.name)}</div>
+                      <div class="fw-800">${U.escapeHTML(fromM.name)} <span class="debt-arrow">(người nợ) phải trả</span> ${U.escapeHTML(toM.name)} <span class="fs-xs text-muted fw-600">(người nhận)</span></div>
                       <div class="fs-xs text-muted mt-1" style="margin-top:3px;">
                         ${hasBank
                           ? `<span class="badge badge-info">🏦 ${U.escapeHTML(bank?.code || toM.bankCode)}: ${U.escapeHTML(toM.accountNo)}</span>`

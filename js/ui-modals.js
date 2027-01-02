@@ -80,7 +80,7 @@ window.BillModals = (function () {
           participants: members.map((m) => m.id),
           splitData: Object.fromEntries(members.map((m) => [m.id, 1])),
           items: [
-            { id: U.uid("item"), name: "", amount: 0, memberIds: members.map((m) => m.id) },
+            { id: U.uid("item"), name: "", amount: 0, memberIds: [] },
           ],
           note: "",
           receiptImage: "",
@@ -94,7 +94,7 @@ window.BillModals = (function () {
     }
     if (!draft.splitData) draft.splitData = {};
     if (!Array.isArray(draft.items) || !draft.items.length) {
-      draft.items = [{ id: U.uid("item"), name: "", amount: 0, memberIds: members.map((m) => m.id) }];
+      draft.items = [{ id: U.uid("item"), name: "", amount: 0, memberIds: [] }];
     }
     if (draft.subtotal == null) draft.subtotal = draft.amount || 0;
     let multiPayerMode = draft.payers.length > 1;
@@ -192,9 +192,10 @@ window.BillModals = (function () {
                 <div class="chip-grid">
                   ${members.map((m) => {
                     const sel = (it.memberIds || []).includes(m.id);
-                    return `<button type="button" class="chip-toggle ${sel ? "selected" : ""}" style="padding:4px 9px;font-size:0.74rem;" data-act="item-member" data-idx="${idx}" data-id="${m.id}">${U.escapeHTML(m.name)}</button>`;
+                    return `<button type="button" class="chip-toggle item-mem-chip ${sel ? "selected" : ""}" style="padding:4px 9px;font-size:0.74rem;" data-act="item-member" data-idx="${idx}" data-id="${m.id}">${U.escapeHTML(m.name)}</button>`;
                   }).join("")}
                 </div>
+                ${(it.memberIds || []).length === 0 ? `<div class="fs-xs mt-1" style="color:var(--color-warning-600,#d97706);">Chưa chọn ai cho món này — chạm tên để chọn (hiện màu xanh lá)</div>` : ""}
               </div>
             `).join("")}
           </div>
@@ -691,7 +692,7 @@ window.BillModals = (function () {
             else draft.participants.push(id);
             updateDynamicAreas();
           } else if (act === "add-item") {
-            draft.items.push({ id: U.uid("item"), name: "", amount: 0, memberIds: members.map((m) => m.id) });
+            draft.items.push({ id: U.uid("item"), name: "", amount: 0, memberIds: [] });
             updateDynamicAreas();
           } else if (act === "del-item") {
             draft.items.splice(Number(btn.dataset.idx), 1);
@@ -712,7 +713,7 @@ window.BillModals = (function () {
             const txt = document.getElementById("smart-paste-text")?.value || "";
             const parsed = U.parseBillItemsText(txt);
             if (parsed.length) {
-              draft.items = parsed.map((it) => ({ ...it, memberIds: members.map((m) => m.id) }));
+              draft.items = parsed.map((it) => ({ ...it, memberIds: [] }));
               showSmartPaste = false;
               refreshSubtotalVisibility();
               syncSinglePayerAmount();
@@ -1057,15 +1058,21 @@ window.BillModals = (function () {
         <button type="button" class="btn-icon" data-modal-close>✕</button>
       </div>
       <div class="modal-body">
-        <div class="row" style="justify-content:center;gap:14px;padding:10px;background:var(--bg-surface-muted);border-radius:var(--radius-md);">
+        <div class="row" style="justify-content:center;gap:12px;padding:10px;background:var(--bg-surface-muted);border-radius:var(--radius-md);flex-wrap:wrap;">
           <div class="row" style="gap:8px;">
             ${U.renderAvatarHTML(fromM, { extraStyle: "border:none;" })}
-            <strong>${U.escapeHTML(fromM.name)}</strong>
+            <div>
+              <strong>${U.escapeHTML(fromM.name)}</strong>
+              <div class="fs-xs text-muted">Người nợ (phải trả)</div>
+            </div>
           </div>
-          <span class="fw-800 text-muted">→</span>
+          <span class="fw-800 text-muted">→ trả cho →</span>
           <div class="row" style="gap:8px;">
             ${U.renderAvatarHTML(toM, { extraStyle: "border:none;" })}
-            <strong>${U.escapeHTML(toM.name)}</strong>
+            <div>
+              <strong>${U.escapeHTML(toM.name)}</strong>
+              <div class="fs-xs text-muted">Người nhận</div>
+            </div>
           </div>
         </div>
 
@@ -1873,6 +1880,12 @@ window.BillModals = (function () {
       </div>
     `;
     const root = mount(html);
+    if (isEdit) {
+      setTimeout(() => {
+        const nameEl = document.getElementById("grp-name");
+        if (nameEl) { nameEl.focus(); nameEl.select(); }
+      }, 60);
+    }
     root.querySelectorAll("[data-mode]").forEach((btn) => {
       btn.onclick = () => {
         useSimplified = btn.dataset.mode === "s";
@@ -2226,7 +2239,7 @@ window.BillModals = (function () {
                   <div class="row" style="gap:10px;min-width:0;flex:1;">
                     ${c.hasBank && c.qrUrl ? `<img src="${c.qrUrl}" alt="QR ${U.escapeHTML(c.toM.name)}" style="width:54px;height:54px;border-radius:8px;background:#fff;border:1px solid var(--border-subtle);flex-shrink:0;" onerror="this.style.display='none';" />` : `<div style="width:44px;height:44px;border-radius:10px;background:var(--color-warning-50,#fffbeb);display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;">⚠️</div>`}
                     <div style="min-width:0;">
-                      <div class="fw-700 fs-sm truncate">${U.escapeHTML(c.fromM.name)} → ${U.escapeHTML(c.toM.name)}</div>
+                      <div class="fw-700 fs-sm truncate">${U.escapeHTML(c.fromM.name)} <span class="fs-xs text-muted fw-600">(người nợ) phải trả</span> ${U.escapeHTML(c.toM.name)}</div>
                       <div class="money fw-800 text-neg fs-sm">${U.formatVND(c.amt)}</div>
                       <div class="fs-xs text-muted truncate">${c.hasBank ? `${U.escapeHTML(c.bank?.name || c.toM.bankCode)} · ${U.escapeHTML(c.toM.accountNo)}` : "Chưa lưu STK VietQR"}</div>
                     </div>

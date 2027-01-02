@@ -291,6 +291,30 @@ window.BillUtils = (function () {
         exp.note || "",
       ]);
     }
+    const memberObjMap = Object.fromEntries(group.members.map((m) => [m.id, m]));
+    const debts = summary?.simplifiedDebts || [];
+    rows.push([]);
+    rows.push(["PHUONG AN THANH TOAN (AI NO AI - AI PHAI TRA AI)"]);
+    rows.push(["STT", "Nguoi no (Phai tra)", "Nguoi nhan (Duoc tra)", "Dien giai", "So tien phai tra (VND)", "Ngan hang nhan", "So tai khoan"]);
+    if (!debts.length) {
+      rows.push(["-", "Ca nhom da chot so hoan toan", "", "Khong con khoan no nao", 0, "", ""]);
+    } else {
+      debts.forEach((d, idx) => {
+        const fromName = memberObjMap[d.from]?.name || "?";
+        const toMember = memberObjMap[d.to];
+        const toName = toMember?.name || "?";
+        const amt = Math.round(Number(d.amount) || 0);
+        rows.push([
+          idx + 1,
+          fromName,
+          toName,
+          `${fromName} phai tra ${toName}`,
+          amt,
+          toMember?.bankCode || "",
+          toMember?.accountNo || "",
+        ]);
+      });
+    }
     const csv = "\uFEFF" + rows
       .map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","))
       .join("\r\n");
@@ -404,7 +428,7 @@ window.BillUtils = (function () {
         if (toMember?.bankCode && toMember?.accountNo) {
           bankInfo = ` (${toMember.bankCode}: ${toMember.accountNo})`;
         }
-        lines.push(`${idx + 1}. ${fromName} → ${toName}: ${formatVND(d.amount)}${bankInfo}`);
+        lines.push(`${idx + 1}. ${fromName} phải trả ${toName}: ${formatVND(d.amount)}${bankInfo}`);
       });
     }
     lines.push(``);
@@ -509,7 +533,7 @@ window.BillUtils = (function () {
       const memo = `${removeDiacritics(fromName)} tra ${removeDiacritics(toName)} ${removeDiacritics(safeGroup)}`.replace(/[^a-zA-Z0-9 ]/g, "").slice(0, 48).trim();
 
       if (tone === "short") {
-        let head = `${idx + 1}. ${fromName} → ${toName}: ${formatVND(amtNum)}`;
+        let head = `${idx + 1}. ${fromName} phải trả ${toName}: ${formatVND(amtNum)}`;
         if (hasBank) head += ` | ${bank?.code || toMember.bankCode} ${toMember.accountNo}${toMember.accountName ? ` (${toMember.accountName})` : ""}`;
         lines.push(head);
         if (hasBank && includeQRLink) {
@@ -517,7 +541,7 @@ window.BillUtils = (function () {
           lines.push(`   QR: ${qrUrl}`);
         }
       } else {
-        lines.push(`${idx + 1}. ${fromName} → ${toName}: ${formatVND(amtNum)}`);
+        lines.push(`${idx + 1}. ${fromName} phải trả ${toName}: ${formatVND(amtNum)}`);
         if (hasBank) {
           lines.push(`   🏦 ${bank?.name || toMember.bankCode}: ${toMember.accountNo}${toMember.accountName ? ` (${toMember.accountName})` : ""}`);
           lines.push(`   📝 ND: ${memo}`);

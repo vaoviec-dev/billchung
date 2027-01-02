@@ -1187,3 +1187,15 @@ button {
 .m-swipe-wrap .m-group-card {
   border-radius: 18px;
 }
+
+.chip-toggle.item-mem-chip.selected {
+  border-color: #16a34a;
+  background: #16a34a;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .chip-toggle.item-mem-chip.selected {
+  border-color: #22c55e;
+  background: #15803d;
+  color: #f0fdf4;
+}

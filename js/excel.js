@@ -331,7 +331,7 @@ window.BillExcel = (function () {
     /* =====================================================================
        SHEET 2: PHƯƠNG ÁN THANH TOÁN / RÚT GỌN CÔNG NỢ
        ===================================================================== */
-    const s2Headers = ["STT", "Người chuyển", "Người nhận", "Số tiền (VND)", "Gốc chưa làm tròn", "Ngân hàng", "Số tài khoản", "Chủ tài khoản", "Nội dung chuyển khoản", "Đã CK"];
+    const s2Headers = ["STT", "Người nợ (Phải trả)", "Người nhận (Được trả)", "Diễn giải (Ai phải trả ai)", "Số tiền phải trả (VND)", "Gốc chưa làm tròn", "Ngân hàng", "Số tài khoản", "Chủ tài khoản", "Nội dung chuyển khoản", "Đã CK"];
     const ws2 = wb.addWorksheet("Phương án thanh toán", {
       views: [{ state: "frozen", ySplit: 4 }],
     });
@@ -347,11 +347,11 @@ window.BillExcel = (function () {
 
     const hRow2 = ws2.getRow(4);
     hRow2.values = s2Headers;
-    const s2Align = ["center", "left", "left", "right", "right", "left", "left", "left", "left", "center"];
+    const s2Align = ["center", "left", "left", "left", "right", "right", "left", "left", "left", "left", "center"];
     styleHeaderRow(hRow2, s2Align);
 
     if (debts.length === 0) {
-      ws2.mergeCells("A5:J5");
+      ws2.mergeCells("A5:K5");
       const empty = ws2.getCell("A5");
       empty.value = "Cả nhóm đã chốt sổ hoàn toàn — không còn khoản nợ nào cần chuyển!";
       empty.font = { name: FONT_FAMILY, size: 11, bold: true, color: { argb: PAL.pos } };
@@ -369,6 +369,7 @@ window.BillExcel = (function () {
           idx + 1,
           fromM?.name || "?",
           toM?.name || "?",
+          `${fromM?.name || "?"} phải trả ${toM?.name || "?"}: ${U.formatVND(amt)}`,
           amt,
           d.amount,
           bank ? `${bank.code} - ${bank.name}` : (toM?.bankCode || "Chưa lưu"),
@@ -377,8 +378,8 @@ window.BillExcel = (function () {
           memo,
           "☐",
         ];
-        styleDataRow(r, idx, s2Align, { 4: MONEY_FMT, 5: MONEY_FMT });
-        r.getCell(4).font = { name: FONT_FAMILY, size: 10, bold: true, color: { argb: PAL.neg } };
+        styleDataRow(r, idx, s2Align, { 5: MONEY_FMT, 6: MONEY_FMT });
+        r.getCell(5).font = { name: FONT_FAMILY, size: 10, bold: true, color: { argb: PAL.neg } };
       });
       const last2 = 4 + debts.length;
       const t2 = ws2.getRow(last2 + 1);
@@ -386,14 +387,15 @@ window.BillExcel = (function () {
         "",
         "TỔNG TIỀN CẦN CHUYỂN",
         "",
-        { formula: `SUM(D5:D${last2})` },
+        "",
         { formula: `SUM(E5:E${last2})` },
+        { formula: `SUM(F5:F${last2})` },
         "", "", "", "", "",
       ];
-      styleTotalRow(t2, s2Align, { 4: MONEY_FMT, 5: MONEY_FMT });
+      styleTotalRow(t2, s2Align, { 5: MONEY_FMT, 6: MONEY_FMT });
     }
     ws2.columns = [
-      { width: 6 }, { width: 17 }, { width: 17 }, { width: 18 }, { width: 18 },
+      { width: 6 }, { width: 20 }, { width: 20 }, { width: 34 }, { width: 20 }, { width: 18 },
       { width: 20 }, { width: 19 }, { width: 22 }, { width: 32 }, { width: 9 },
     ];
 

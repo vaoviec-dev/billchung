@@ -1996,12 +1996,15 @@
           return `
             <div class="m-debt-card ${isMine ? "mine" : ""}">
               <div class="row-between" style="align-items:flex-start;">
-                <div class="row" style="gap:7px;min-width:0;flex:1;flex-wrap:wrap;">
-                  ${U.renderAvatarHTML(fromM, { sizeClass: "avatar-sm", extraStyle: "border:none;" })}
-                  <strong class="fs-sm">${U.escapeHTML(fromM.name)}</strong>
-                  <span class="text-muted fw-800">→</span>
-                  ${U.renderAvatarHTML(toM, { sizeClass: "avatar-sm", extraStyle: "border:none;" })}
-                  <strong class="fs-sm">${U.escapeHTML(toM.name)}</strong>
+                <div style="min-width:0;flex:1;">
+                  <div class="row" style="gap:7px;flex-wrap:wrap;">
+                    ${U.renderAvatarHTML(fromM, { sizeClass: "avatar-sm", extraStyle: "border:none;" })}
+                    <strong class="fs-sm">${U.escapeHTML(fromM.name)}</strong>
+                    <span class="text-muted fw-800">→</span>
+                    ${U.renderAvatarHTML(toM, { sizeClass: "avatar-sm", extraStyle: "border:none;" })}
+                    <strong class="fs-sm">${U.escapeHTML(toM.name)}</strong>
+                  </div>
+                  <div class="fs-xs text-muted mt-1"><strong>${U.escapeHTML(fromM.name)}</strong> (người nợ) phải trả <strong>${U.escapeHTML(toM.name)}</strong> (người nhận)</div>
                 </div>
                 <div style="text-align:right;flex-shrink:0;">
                   <div class="fw-800 money text-neg" style="font-size:1.05rem;">${U.formatVND(shownAmt)}</div>

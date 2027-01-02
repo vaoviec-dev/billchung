@@ -787,7 +787,7 @@ Cảm ơn quý khách & hẹn gặp lại!`;
             name: (it.name || "Món").trim(),
             amount: Math.round(Number(it.amount) || 0),
             // Pre-select all members so user can easily uncheck anyone who didn't share a dish
-            memberIds: group.members.map((m) => m.id),
+            memberIds: [],
           }));
 
         if (!validItems.length) {

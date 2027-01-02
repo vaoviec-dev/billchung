@@ -1255,6 +1255,18 @@ a {
   color: var(--color-primary-300);
 }
 
+.chip-toggle.item-mem-chip.selected {
+  border-color: #16a34a;
+  background: #16a34a;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .chip-toggle.item-mem-chip.selected {
+  border-color: #22c55e;
+  background: #15803d;
+  color: #f0fdf4;
+}
+
 .split-row {
   display: grid;
   grid-template-columns: minmax(110px, 1fr) 140px auto;

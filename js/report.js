@@ -96,8 +96,8 @@ window.BillReport = (function () {
           return `
             <tr>
               <td class="c">${idx + 1}</td>
-              <td><strong>${U.escapeHTML(fromM?.name || "?")}</strong></td>
-              <td><strong>${U.escapeHTML(toM?.name || "?")}</strong></td>
+              <td><strong>${U.escapeHTML(fromM?.name || "?")}</strong><div class="rpt-sub">Phải trả</div></td>
+              <td><strong>${U.escapeHTML(toM?.name || "?")}</strong><div class="rpt-sub">${U.escapeHTML(fromM?.name || "?")} → ${U.escapeHTML(toM?.name || "?")}</div></td>
               <td class="r num rpt-neg"><strong>${U.formatVND(displayAmt)}</strong>${round1k && displayAmt !== d.amount ? `<div class="rpt-sub">Gốc: ${U.formatVND(d.amount)}</div>` : ""}</td>
               <td>${bankInfo}</td>
               <td class="rpt-mono">${U.escapeHTML(memo)}</td>
@@ -350,9 +350,9 @@ window.BillReport = (function () {
               <thead>
                 <tr>
                   <th class="c" style="width:32px;">#</th>
-                  <th>Người chuyển</th>
-                  <th>Người nhận</th>
-                  <th class="r">Số tiền</th>
+                  <th>Người nợ (Phải trả)</th>
+                  <th>Người nhận (Được trả)</th>
+                  <th class="r">Số tiền phải trả</th>
                   <th>Ngân hàng / STK nhận</th>
                   <th>Nội dung chuyển khoản</th>
                   <th class="c" style="width:52px;">Đã CK</th>
