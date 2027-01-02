@@ -1947,6 +1947,9 @@ window.BillApp = (function () {
           </div>
         </div>
       </div>
+      <div class="fs-xs text-muted mb-3" style="margin-top:-6px;line-height:1.45;padding:0 4px;">
+        <strong>Tối ưu:</strong> gộp nợ chéo để số lần chuyển khoản ít nhất · <strong>Trực tiếp:</strong> tính riêng từng bill, dễ đối chiếu từng cặp. <em>(Tổng tiền nhận/trả của mỗi người luôn giống nhau.)</em>
+      </div>
 
       ${debts.length ? `
         <div class="compact-filter-bar mb-3 no-print">

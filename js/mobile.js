@@ -1940,6 +1940,9 @@
             <button type="button" data-debt-mode="direct" class="${!useSimplified ? "active" : ""}">Trực tiếp</button>
           </div>
         </div>
+        <div class="fs-xs text-muted" style="margin:-2px 0 10px;line-height:1.45;">
+          <strong>Tối ưu:</strong> gộp nợ chéo, ít lần chuyển nhất · <strong>Trực tiếp:</strong> tính riêng từng bill. <em>(Tổng tiền mỗi người không đổi.)</em>
+        </div>
         <div class="divider"></div>
         <div class="row-between mt-2" style="padding-top:4px;">
           <div>
