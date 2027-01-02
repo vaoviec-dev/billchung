@@ -997,9 +997,8 @@ window.BillApp = (function () {
           </div>
           <div class="row-wrap no-print">
             ${(() => {
-              const sess = window.BillCloud?.loadSession?.();
-              const lbl = sess?.user?.email || "";
-              return `<button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.28);" id="dash-hero-auth">${lbl ? `✅ ${U.escapeHTML(lbl)}` : "👤 Đăng nhập"}</button>`;
+              const cnt = M.countPendingNotifications ? M.countPendingNotifications(state.groups) : 0;
+              return `<button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.28);gap:6px;" id="dash-hero-notif">🔔 Thông báo ${cnt > 0 ? `<span style="background:#ef4444;color:#fff;border-radius:99px;padding:1px 6px;font-size:0.72rem;font-weight:800;">${cnt}</span>` : ""}</button>`;
             })()}
             <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.28);" id="dash-hero-quick">⚡ Chia bill nhanh</button>
             <button type="button" class="btn btn-sm" style="background:#fff;color:#0f766e;" id="dash-hero-new">＋ Tạo nhóm mới</button>
@@ -1231,8 +1230,67 @@ window.BillApp = (function () {
       });
     };
 
-    document.getElementById("dash-hero-auth")?.addEventListener("click", () => {
-      window.BillCloud?.openAuthModal({ onAuthChange: () => render() });
+    document.getElementById("dash-hero-notif")?.addEventListener("click", () => {
+      M.openNotificationsModal(state.groups, {
+        activeGroupId: state.activeGroupId,
+        onConfirm: (gid, sid) => {
+          const g = state.groups.find((x) => x.id === gid);
+          const st = g?.settlements?.find((x) => x.id === sid);
+          if (!g || !st) return;
+          const mMap = {}; g.members.forEach((m) => { mMap[m.id] = m; });
+          const fm = mMap[st.from]?.name || "?", tm = mMap[st.to]?.name || "?";
+          S.snapshot(state);
+          st.status = "confirmed";
+          st.note = "Chủ nợ đã xác nhận đã nhận tiền";
+          st.confirmedAt = Date.now();
+          S.logActivity(g, "✅", `${tm} đã xác nhận nhận ${U.formatVND(st.amount)} từ ${fm}`);
+          persist(); render();
+          toast(`✅ Đã xác nhận nhận tiền — đã xóa nợ ${fm} → ${tm}!`, { undo: true });
+        },
+        onReject: (gid, sid) => {
+          const g = state.groups.find((x) => x.id === gid);
+          const idx = g?.settlements?.findIndex((x) => x.id === sid) ?? -1;
+          if (!g || idx < 0) return;
+          const st = g.settlements[idx];
+          const mMap = {}; g.members.forEach((m) => { mMap[m.id] = m; });
+          const fm = mMap[st.from]?.name || "?", tm = mMap[st.to]?.name || "?";
+          S.snapshot(state);
+          g.settlements.splice(idx, 1);
+          S.logActivity(g, "↩", `${tm} báo chưa nhận được ${U.formatVND(st.amount)} từ ${fm}`);
+          persist(); render();
+          toast(`↩ Đã từ chối — ${fm} có thể kiểm tra và báo lại.`);
+        },
+        onReportPaid: (gid, fromId, toId, amt) => {
+          const g = state.groups.find((x) => x.id === gid);
+          if (!g) return;
+          const dup = (g.settlements || []).find((s) => s.status === "pending_confirm" && s.from === fromId && s.to === toId);
+          if (dup) { toast("Đã gửi thông báo 1 lần rồi — đang chờ xác nhận."); return; }
+          const mMap = {}; g.members.forEach((m) => { mMap[m.id] = m; });
+          const fm = mMap[fromId]?.name || "?", tm = mMap[toId]?.name || "?";
+          S.snapshot(state);
+          g.settlements = g.settlements || [];
+          g.settlements.unshift({
+            id: U.uid("st"), from: fromId, to: toId, amount: amt,
+            method: "VietQR", date: U.todayISO(), status: "pending_confirm",
+            note: "Đã gửi thông báo 1 lần — chờ chủ nợ xác nhận",
+            notifiedAt: Date.now(), notifiedCount: 1, createdAt: Date.now(),
+          });
+          S.logActivity(g, "⏳", `${fm} báo đã trả ${U.formatVND(amt)} cho ${tm} (chờ xác nhận)`);
+          persist(); render();
+          toast(`⏳ Đã gửi thông báo 1 lần cho ${tm}!`);
+        },
+        onOpenVietQR: (gid, fromId, toId, amt) => {
+          const g = state.groups.find((x) => x.id === gid);
+          if (!g) return;
+          M.openSettleModal(g, { from: fromId, to: toId, amount: amt, originalAmount: amt }, (st) => {
+            S.snapshot(state);
+            g.settlements = g.settlements || [];
+            g.settlements.unshift(st);
+            persist(); render();
+            toast("Đã ghi nhận thanh toán ✓");
+          }, (payee) => openMemberEditor(g, payee));
+        },
+      });
     });
     document.getElementById("dash-hero-quick")?.addEventListener("click", () => navigate("quick-split"));
     document.getElementById("dash-hero-new")?.addEventListener("click", openCreateGroup);
@@ -2235,7 +2293,6 @@ window.BillApp = (function () {
           <div class="stack-sm">
             ${visible.map((st) => {
               const isPending = st.status === "pending_confirm";
-              const perm = isPending && window.BillCloud?.canConfirmReceipt ? window.BillCloud.canConfirmReceipt(memberMap[st.to]) : { ok: false, reason: "Cần đăng nhập tài khoản chủ nợ" };
               return `
               <div class="row-between" style="padding:10px 12px;border-radius:var(--radius-sm);background:${isPending ? "rgba(245,158,11,0.1)" : "var(--bg-surface-muted)"};gap:10px;">
                 <div class="row" style="gap:9px;min-width:0;flex:1;align-items:flex-start;">
@@ -2248,12 +2305,12 @@ window.BillApp = (function () {
                       <span class="badge ${isPending ? "badge-warning" : "badge-success"}" style="margin-left:4px;">${isPending ? "Chờ xác nhận" : U.escapeHTML(st.method || "Chuyển khoản")}</span>
                     </div>
                     <div class="fs-xs text-muted">${U.formatDate(st.date)}${st.note ? ` · ${U.escapeHTML(st.note)}` : ""}</div>
-                    ${isPending ? `<div class="fs-xs fw-700" style="color:var(--color-warning-600,#d97706);margin-top:2px;">${perm.ok ? `Bạn là ${U.escapeHTML(memberMap[st.to]?.name || "?")} — bấm xác nhận khi đã nhận tiền` : `🔒 ${U.escapeHTML(perm.reason)}`}</div>` : ""}
+                    ${isPending ? `<div class="fs-xs fw-700" style="color:var(--color-warning-600,#d97706);margin-top:2px;">Chờ ${U.escapeHTML(memberMap[st.to]?.name || "?")} xác nhận đã nhận tiền</div>` : ""}
                   </div>
                 </div>
                 <div class="row" style="gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
                   <strong class="money ${isPending ? "text-warn" : "text-pos"} fs-sm">${U.formatVND(st.amount)}</strong>
-                  ${isPending ? `<button type="button" class="btn btn-xs ${perm.ok ? "btn-primary" : "btn-secondary"} no-print" data-confirm-recv-st="${st.id}" ${perm.ok ? "" : "disabled"} title="${U.escapeHTML(perm.reason || "Xác nhận đã nhận tiền")}">${perm.ok ? "✅ Xác nhận đã nhận" : "🔒 Chờ chủ nợ"}</button>` : ""}
+                  ${isPending ? `<button type="button" class="btn btn-xs btn-primary no-print" data-confirm-recv-st="${st.id}">✅ Xác nhận đã nhận</button>` : ""}
                   <button type="button" class="btn btn-xs btn-secondary no-print" data-edit-st="${st.id}" title="Sửa khoản thanh toán">✏️ Sửa</button>
                   <button type="button" class="btn-icon no-print" style="width:28px;height:28px;" data-del-st="${st.id}" title="Xóa khoản thanh toán" aria-label="Xóa">🗑️</button>
                 </div>
@@ -2277,19 +2334,11 @@ window.BillApp = (function () {
         btn.onclick = () => {
           const st = (group.settlements || []).find((x) => x.id === btn.dataset.confirmRecvSt);
           if (!st) return;
-          const perm = window.BillCloud?.canConfirmReceipt ? window.BillCloud.canConfirmReceipt(memberMap[st.to]) : { ok: false, reason: "Cần đăng nhập tài khoản chủ nợ" };
-          if (!perm.ok) {
-            toast(`🔒 ${perm.reason}`);
-            return;
-          }
-          const user = window.BillCloud.getCurrentUser();
           const fm = memberMap[st.from]?.name || "?";
           const tm = memberMap[st.to]?.name || "?";
           S.snapshot(state);
           st.status = "confirmed";
-          st.note = `Chủ nợ đã xác nhận (${user?.email || tm})`;
-          st.confirmedByUserId = user?.id || "";
-          st.confirmedByEmail = user?.email || "";
+          st.note = "Chủ nợ đã xác nhận đã nhận tiền";
           st.confirmedAt = Date.now();
           S.logActivity(group, "✅", `${tm} đã xác nhận nhận ${U.formatVND(st.amount)} từ ${fm}`);
           persist();
@@ -2729,10 +2778,6 @@ window.BillApp = (function () {
               const bal = summary.balances[m.id] || 0;
               const hasBank = Boolean(m.bankCode && m.accountNo);
               const bank = hasBank ? U.getBank(m.bankCode) : null;
-              const authUser = window.BillCloud?.getCurrentUser?.() || null;
-              const isMineAcc = window.BillCloud?.isMemberMine?.(m) || false;
-              const isBoundAcc = window.BillCloud?.isMemberBound?.(m) || false;
-              const bindCheck = authUser && window.BillCloud?.canBindMember ? window.BillCloud.canBindMember(group, m, authUser) : { ok: false };
               return `
                 <div class="card">
                   <div class="row-between" style="align-items:flex-start;">
@@ -2741,22 +2786,13 @@ window.BillApp = (function () {
                       <div style="min-width:0;">
                         <div class="fw-800" style="font-size:1.02rem;">
                           ${U.escapeHTML(m.name)}
-                          ${isMineAcc ? `<span class="badge badge-success" style="margin-left:4px;">✓ Tài khoản của bạn</span>` : (me && m.id === me.id ? `<span class="badge badge-primary" style="margin-left:4px;">Bạn</span>` : "")}
+                          ${me && m.id === me.id ? `<span class="badge badge-primary" style="margin-left:4px;">Bạn</span>` : ""}
                         </div>
                         <div class="mt-2" style="margin-top:4px;">
                           ${hasBank
                             ? `<div class="fs-xs text-muted">🏦 <strong>${U.escapeHTML(bank?.name || m.bankCode)}</strong> · <span class="money" style="font-family:var(--font-mono);">${U.escapeHTML(m.accountNo)}</span>${m.accountName ? `<br>${U.escapeHTML(m.accountName)}` : ""}</div>`
                             : `<span class="badge badge-warning">⚠️ Chưa thêm STK — chưa tạo được VietQR</span>`
                           }
-                        </div>
-                        <div class="fs-xs mt-1">
-                          ${isMineAcc
-                            ? `<button type="button" class="btn btn-xs btn-ghost no-print" data-unbind-mem="${m.id}" style="padding:2px 6px;">Hủy liên kết TK</button>`
-                            : isBoundAcc
-                              ? `<span class="badge badge-info">🔒 ${U.escapeHTML(window.BillCloud.maskEmail(m.authEmail))}</span>`
-                              : authUser && bindCheck.ok
-                                ? `<button type="button" class="badge badge-primary no-print" data-bind-mem="${m.id}" style="cursor:pointer;">🔗 Liên kết là tôi</button>`
-                                : `<span class="text-muted">Chưa liên kết tài khoản</span>`}
                         </div>
                       </div>
                     </div>
@@ -2800,29 +2836,6 @@ window.BillApp = (function () {
       document.getElementById("clear-member-filters")?.addEventListener("click", resetMemFilters);
       document.getElementById("reset-member-filters")?.addEventListener("click", resetMemFilters);
 
-      wrap.querySelectorAll("[data-bind-mem]").forEach((btn) => {
-        btn.onclick = () => {
-          const mem = group.members.find((m) => m.id === btn.dataset.bindMem);
-          if (!mem) return;
-          const res = window.BillCloud.bindMemberToUser(group, mem);
-          if (!res.ok) { toast(res.reason || "Không thể liên kết."); return; }
-          S.logActivity(group, "🔗", `${mem.name} đã liên kết tài khoản (${window.BillCloud.maskEmail(mem.authEmail)})`);
-          persist();
-          render();
-          toast(`✓ Đã liên kết tài khoản với "${mem.name}"!`);
-        };
-      });
-      wrap.querySelectorAll("[data-unbind-mem]").forEach((btn) => {
-        btn.onclick = () => {
-          const mem = group.members.find((m) => m.id === btn.dataset.unbindMem);
-          if (!mem) return;
-          const res = window.BillCloud.unbindMember(mem);
-          if (!res.ok) { toast(res.reason || "Không thể hủy liên kết."); return; }
-          persist();
-          render();
-          toast(`Đã hủy liên kết tài khoản khỏi "${mem.name}".`);
-        };
-      });
       wrap.querySelectorAll("[data-qr-mem]").forEach((btn) => {
         btn.onclick = () => {
           const mem = group.members.find((m) => m.id === btn.dataset.qrMem);
@@ -3536,7 +3549,6 @@ window.BillApp = (function () {
           <div class="stack-sm">
             <button type="button" class="btn btn-soft w-full" id="btn-open-ai">🤖 Hỏi AI về hóa đơn</button>
             <button type="button" class="btn btn-soft w-full" id="btn-open-contacts">📒 Danh bạ &amp; STK ngân hàng quen</button>
-            <button type="button" class="btn btn-soft w-full" id="btn-open-auth">👤 Tài khoản (Đăng nhập / Đăng ký)</button>
             <button type="button" class="btn btn-soft w-full" id="btn-open-cloud">☁️ Đồng bộ Cloud &amp; Lịch sử Bill (Supabase)</button>
             <button type="button" class="btn btn-primary w-full" id="btn-export-json">⬇️ Xuất bản sao lưu JSON</button>
             <label class="btn btn-secondary w-full" style="cursor:pointer;">
@@ -3594,10 +3606,6 @@ window.BillApp = (function () {
     document.getElementById("btn-open-ai")?.addEventListener("click", () => {
       const grp = state.groups.find((g) => g.id === state.activeGroupId) || state.groups[0] || null;
       window.BillAI?.openChatModal(grp);
-    });
-
-    document.getElementById("btn-open-auth")?.addEventListener("click", () => {
-      window.BillCloud?.openAuthModal();
     });
 
     document.getElementById("btn-open-contacts")?.addEventListener("click", () => {
@@ -3860,12 +3868,6 @@ window.BillApp = (function () {
     render();
     checkShareHashImport();
     checkRoomParam();
-    window.BillCloud?.consumeOAuthHash?.().then((s) => {
-      if (s && s.user) {
-        render();
-        toast(`✅ Chào mừng ${s.user.email || "bạn"} đã đăng nhập!`);
-      }
-    });
   }
 
   if (document.readyState === "loading") {

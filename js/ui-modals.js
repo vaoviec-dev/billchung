@@ -2869,6 +2869,218 @@ window.BillModals = (function () {
     renderList();
   }
 
+  function getPendingNotifications(groups) {
+    const out = [];
+    (groups || []).forEach((g) => {
+      const mMap = {};
+      (g.members || []).forEach((m) => { mMap[m.id] = m; });
+      (g.settlements || []).forEach((st) => {
+        if (st && st.status === "pending_confirm") {
+          out.push({ group: g, st, fromMember: mMap[st.from] || null, toMember: mMap[st.to] || null });
+        }
+      });
+    });
+    out.sort((a, b) => (b.st.notifiedAt || b.st.createdAt || 0) - (a.st.notifiedAt || a.st.createdAt || 0));
+    return out;
+  }
+
+  function countPendingNotifications(groups) {
+    return getPendingNotifications(groups).length;
+  }
+
+  function openNotificationsModal(groups, callbacks = {}) {
+    const { activeGroupId, onConfirm, onReject, onReportPaid, onOpenVietQR } = callbacks;
+    const allGroups = Array.isArray(groups) ? groups : [];
+    let selectedGroupId = activeGroupId && allGroups.some((g) => g.id === activeGroupId)
+      ? activeGroupId
+      : (allGroups[0]?.id || "");
+    let modalTab = getPendingNotifications(allGroups).length > 0 ? "alerts" : "progress";
+
+    function render() {
+      const pending = getPendingNotifications(allGroups);
+      const grp = allGroups.find((g) => g.id === selectedGroupId) || allGroups[0] || null;
+      const summary = grp ? C.computeGroupSummary(grp) : null;
+      const mMap = {};
+      if (grp) (grp.members || []).forEach((m) => { mMap[m.id] = m; });
+      const debts = grp && summary ? (summary.simplifiedDebts || []) : [];
+
+      const alertsHtml = pending.length === 0 ? `
+        <div class="card" style="text-align:center;padding:24px 16px;background:var(--bg-surface-muted);">
+          <div style="font-size:2rem;margin-bottom:6px;">🎉</div>
+          <div class="fw-800">Không có thông báo chờ xác nhận</div>
+          <div class="fs-xs text-muted mt-1">Khi thành viên bấm <strong>Báo đã trả</strong>, thông báo sẽ hiện ngay ở đây để chủ nợ xác nhận.</div>
+        </div>
+      ` : `
+        <div class="stack-sm">
+          ${pending.map(({ group, st, fromMember, toMember }) => {
+            const fm = fromMember?.name || "?";
+            const tm = toMember?.name || "?";
+            return `
+              <div class="card" style="padding:12px 14px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.08);">
+                <div class="row-between" style="gap:8px;align-items:flex-start;margin-bottom:6px;">
+                  <div style="min-width:0;flex:1;">
+                    <span class="badge badge-warning" style="margin-bottom:4px;">${U.escapeHTML(group.emoji || "🧾")} ${U.escapeHTML(group.name)}</span>
+                    <div class="fs-sm fw-800">${U.escapeHTML(fm)} <span class="text-muted fw-600">báo đã trả</span> ${U.escapeHTML(tm)}</div>
+                    <div class="fs-xs text-muted mt-1">${U.escapeHTML(U.formatDate(st.date))} · ${U.escapeHTML(st.method || "Chuyển khoản")}</div>
+                  </div>
+                  <strong class="money text-warn" style="font-size:1.05rem;flex-shrink:0;">${U.formatVND(st.amount)}</strong>
+                </div>
+                <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;">
+                  <button type="button" class="btn btn-xs btn-primary flex-1" data-notif-confirm="${st.id}" data-notif-gid="${group.id}">✅ ${U.escapeHTML(tm)} xác nhận đã nhận</button>
+                  <button type="button" class="btn btn-xs btn-danger-soft" data-notif-reject="${st.id}" data-notif-gid="${group.id}">↩ Chưa nhận</button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+
+      let progressHtml = "";
+      if (!grp || !(grp.members || []).length) {
+        progressHtml = `<div class="card fs-sm text-muted" style="text-align:center;padding:22px;">Chưa có nhóm hoặc thành viên nào để theo dõi tiến độ.</div>`;
+      } else {
+        progressHtml = `
+          ${allGroups.length > 1 ? `
+            <div class="form-group" style="margin-bottom:10px;">
+              <label class="form-label fs-xs">Xem tiến độ nhóm</label>
+              <select class="select" id="notif-grp-sel" style="height:36px;font-size:0.84rem;">
+                ${allGroups.map((g) => `<option value="${g.id}" ${g.id === grp.id ? "selected" : ""}>${U.escapeHTML(g.emoji || "🧾")} ${U.escapeHTML(g.name)}</option>`).join("")}
+              </select>
+            </div>
+          ` : ""}
+          <div class="stack-sm">
+            ${(grp.members || []).map((m) => {
+              const bal = Math.round(summary.balances[m.id] || 0);
+              const myOwes = debts.filter((d) => d.from === m.id);
+              const myRecv = debts.filter((d) => d.to === m.id);
+              const confirmedPaid = (grp.settlements || []).filter((s) => s.from === m.id && s.status !== "pending_confirm").reduce((sum, s) => sum + Math.round(Number(s.amount) || 0), 0);
+              const pendingPaid = (grp.settlements || []).filter((s) => s.from === m.id && s.status === "pending_confirm").reduce((sum, s) => sum + Math.round(Number(s.amount) || 0), 0);
+              const remainingOwe = myOwes.reduce((sum, d) => sum + Math.round(d.amount || 0), 0);
+              const totalToSettle = confirmedPaid + remainingOwe;
+              const pct = bal === 0 || (remainingOwe === 0 && bal >= 0)
+                ? 100
+                : (totalToSettle > 0 ? Math.min(99, Math.round((confirmedPaid / totalToSettle) * 100)) : 0);
+              const pendPct = totalToSettle > 0 ? Math.min(100 - pct, Math.round((pendingPaid / totalToSettle) * 100)) : 0;
+
+              let statusLabel = "✓ Đã hoàn tất";
+              let statusCls = "text-pos";
+              let barColor = "#16a34a";
+              if (bal < 0) {
+                statusLabel = `Còn nợ ${U.formatVND(Math.abs(bal))}`;
+                statusCls = pendingPaid > 0 ? "text-warn" : "text-neg";
+                barColor = pendingPaid > 0 ? "#f59e0b" : "#ef4444";
+              } else if (bal > 0) {
+                statusLabel = `Chờ nhận ${U.formatVND(bal)}`;
+                statusCls = "text-pos";
+                barColor = "#0d9488";
+              }
+
+              return `
+                <div class="card" style="padding:12px 14px;">
+                  <div class="row-between" style="gap:8px;margin-bottom:6px;">
+                    <div class="row" style="gap:8px;min-width:0;">
+                      ${U.renderAvatarHTML(m, { sizeClass: "avatar-sm", extraStyle: "border:none;" })}
+                      <div style="min-width:0;">
+                        <div class="fw-800 fs-sm truncate">${U.escapeHTML(m.name)}</div>
+                        <div class="fs-xs text-muted">
+                          ${confirmedPaid > 0 ? `Đã trả: ${U.formatVND(confirmedPaid)}` : (bal < 0 ? "Chưa trả đồng nào" : (bal > 0 ? `Đang chờ ${myRecv.length} khoản nhận` : "Cân bằng sạch sẽ"))}
+                          ${pendingPaid > 0 ? ` · <span class="text-warn fw-700">Chờ duyệt: ${U.formatVND(pendingPaid)}</span>` : ""}
+                        </div>
+                      </div>
+                    </div>
+                    <strong class="money fs-xs ${statusCls}" style="flex-shrink:0;">${statusLabel}</strong>
+                  </div>
+                  <div style="height:8px;border-radius:99px;background:var(--bg-surface-muted);overflow:hidden;display:flex;margin-bottom:${myOwes.length ? "10px" : "0"};">
+                    <div style="width:${pct}%;background:${barColor};transition:width 0.25s;"></div>
+                    ${pendPct > 0 ? `<div style="width:${pendPct}%;background:#fbbf24;opacity:0.85;"></div>` : ""}
+                  </div>
+                  ${myOwes.length ? `
+                    <div class="stack-sm" style="gap:6px;">
+                      ${myOwes.map((d) => {
+                        const toM = mMap[d.to];
+                        const toName = toM?.name || "?";
+                        const amt = Math.round(d.amount || 0);
+                        const hasPend = (grp.settlements || []).some((s) => s.status === "pending_confirm" && s.from === d.from && s.to === d.to);
+                        return `
+                          <div class="row-between" style="padding:7px 10px;border-radius:10px;background:var(--bg-surface-muted);gap:6px;flex-wrap:wrap;">
+                            <div class="fs-xs" style="min-width:0;flex:1;">
+                              Phải trả <strong>${U.escapeHTML(toName)}</strong>: <strong class="money text-neg">${U.formatVND(amt)}</strong>
+                            </div>
+                            <div class="row" style="gap:5px;flex-shrink:0;">
+                              ${hasPend
+                                ? `<span class="badge badge-warning" style="font-size:0.7rem;">⏳ Chờ ${U.escapeHTML(toName)} xác nhận</span>`
+                                : `<button type="button" class="btn btn-xs btn-primary" data-prog-report="${grp.id}|${d.from}|${d.to}|${amt}">📤 Báo đã trả</button>`}
+                              ${onOpenVietQR ? `<button type="button" class="btn btn-xs btn-secondary" data-prog-qr="${grp.id}|${d.from}|${d.to}|${amt}">VietQR</button>` : ""}
+                            </div>
+                          </div>
+                        `;
+                      }).join("")}
+                    </div>
+                  ` : ""}
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      }
+
+      const html = `
+        <div class="modal-head">
+          <h2>🔔 Thông báo &amp; Tiến độ (${pending.length})</h2>
+          <button type="button" class="btn-icon" data-modal-close>✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="segmented w-full mb-2">
+            <button type="button" id="notif-tab-alerts" class="${modalTab === "alerts" ? "active" : ""}" style="flex:1;">🔔 Chờ xác nhận (${pending.length})</button>
+            <button type="button" id="notif-tab-progress" class="${modalTab === "progress" ? "active" : ""}" style="flex:1;">📊 Tiến độ thành viên</button>
+          </div>
+          ${modalTab === "alerts" ? alertsHtml : progressHtml}
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-modal-close>Đóng</button>
+        </div>
+      `;
+
+      const root = openBackdrop(html, "modal-md");
+      root.querySelector("#notif-tab-alerts")?.addEventListener("click", () => { modalTab = "alerts"; render(); });
+      root.querySelector("#notif-tab-progress")?.addEventListener("click", () => { modalTab = "progress"; render(); });
+      root.querySelector("#notif-grp-sel")?.addEventListener("change", (e) => { selectedGroupId = e.target.value; render(); });
+
+      root.querySelectorAll("[data-notif-confirm]").forEach((btn) => {
+        btn.onclick = () => {
+          const gid = btn.dataset.notifGid;
+          const sid = btn.dataset.notifConfirm;
+          if (onConfirm) onConfirm(gid, sid);
+          render();
+        };
+      });
+      root.querySelectorAll("[data-notif-reject]").forEach((btn) => {
+        btn.onclick = () => {
+          const gid = btn.dataset.notifGid;
+          const sid = btn.dataset.notifReject;
+          if (onReject) onReject(gid, sid);
+          render();
+        };
+      });
+      root.querySelectorAll("[data-prog-report]").forEach((btn) => {
+        btn.onclick = () => {
+          const [gid, fromId, toId, amtStr] = btn.dataset.progReport.split("|");
+          if (onReportPaid) onReportPaid(gid, fromId, toId, Math.round(Number(amtStr) || 0));
+          render();
+        };
+      });
+      root.querySelectorAll("[data-prog-qr]").forEach((btn) => {
+        btn.onclick = () => {
+          const [gid, fromId, toId, amtStr] = btn.dataset.progQr.split("|");
+          close();
+          if (onOpenVietQR) onOpenVietQR(gid, fromId, toId, Math.round(Number(amtStr) || 0));
+        };
+      });
+    }
+
+    render();
+  }
+
   return {
     close,
     openExpenseModal,
@@ -2883,5 +3095,8 @@ window.BillModals = (function () {
     openReceiptModal,
     openDebtReminderModal,
     openGroupReminderModal,
+    getPendingNotifications,
+    countPendingNotifications,
+    openNotificationsModal,
   };
 })();
