@@ -80,7 +80,7 @@ window.BillModals = (function () {
           participants: members.map((m) => m.id),
           splitData: Object.fromEntries(members.map((m) => [m.id, 1])),
           items: [
-            { id: U.uid("item"), name: "", amount: 0, memberIds: [], perPerson: true },
+            { id: U.uid("item"), name: "", amount: 0, memberIds: [], perPerson: null },
           ],
           note: "",
           receiptImage: "",
@@ -94,7 +94,7 @@ window.BillModals = (function () {
     }
     if (!draft.splitData) draft.splitData = {};
     if (!Array.isArray(draft.items) || !draft.items.length) {
-      draft.items = [{ id: U.uid("item"), name: "", amount: 0, memberIds: [], perPerson: true }];
+      draft.items = [{ id: U.uid("item"), name: "", amount: 0, memberIds: [], perPerson: null }];
     }
     if (draft.subtotal == null) draft.subtotal = draft.amount || 0;
     let multiPayerMode = draft.payers.length > 1;
@@ -185,9 +185,13 @@ window.BillModals = (function () {
           ` : ""}
           <div class="stack-sm">
             ${draft.items.map((it, idx) => {
-              const isPerPerson = Boolean(it.perPerson);
+              const modeChosen = typeof it.perPerson === "boolean";
+              const isEven = it.perPerson === false;
+              const isPerPerson = it.perPerson === true;
               const selCount = (it.memberIds || []).length;
               const effTotal = isPerPerson ? (Number(it.amount) || 0) * selCount : (Number(it.amount) || 0);
+              const unselectedStyle = "border:1.5px solid var(--border-strong,#cbd5e1);border-radius:10px;background:var(--bg-surface,#fff);color:var(--text-primary,#334155);font-weight:700;";
+              const selectedStyle = "border:1.5px solid var(--color-primary-600,#0d9488);border-radius:10px;background:var(--color-primary-600,#0d9488);color:#fff;font-weight:800;";
               return `
               <div class="item-card" data-item-idx="${idx}">
                 <div class="row" style="gap:8px;">
@@ -195,12 +199,13 @@ window.BillModals = (function () {
                   <input class="input money" style="height:36px;width:120px;text-align:right;" inputmode="numeric" data-item-field="amount" data-idx="${idx}" placeholder="Đơn giá" value="${it.amount ? it.amount : ""}" />
                   ${draft.items.length > 1 ? `<button type="button" class="btn-icon" style="width:32px;height:32px;" data-act="del-item" data-idx="${idx}" title="Xóa món">✕</button>` : ""}
                 </div>
-                <div class="row-between mt-1" style="gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-xs ${isPerPerson ? "btn-primary" : "btn-soft"}" data-act="item-mode" data-idx="${idx}" title="Chuyển chế độ: giữ nguyên đơn giá cho từng người hoặc chia đều">
-                    ${isPerPerson ? "× Giữ đơn giá mỗi người" : "÷ Chia đều món này"}
-                  </button>
-                  <span class="fs-xs text-muted money">${isPerPerson ? `${selCount} × ${U.formatShortVND(it.amount || 0)} = <strong>${U.formatShortVND(effTotal)}</strong>` : (selCount > 0 ? `${U.formatShortVND((it.amount || 0) / selCount)}/người` : "")}</span>
+                <div class="row mt-2" style="gap:8px;">
+                  <button type="button" class="btn btn-xs flex-1" data-act="item-mode-set" data-val="even" data-idx="${idx}" style="padding:7px 8px;justify-content:center;${isEven ? selectedStyle : unselectedStyle}">÷ Chia đều món này</button>
+                  <button type="button" class="btn btn-xs flex-1" data-act="item-mode-set" data-val="each" data-idx="${idx}" style="padding:7px 8px;justify-content:center;${isPerPerson ? selectedStyle : unselectedStyle}">× Giữ đơn giá mỗi người</button>
                 </div>
+                ${!modeChosen
+                  ? `<div class="fs-xs mt-1 fw-700" style="color:var(--color-warning-600,#d97706);">⚠️ Bắt buộc chọn 1 trong 2 cách chia ở trên</div>`
+                  : `<div class="fs-xs text-muted money mt-1">${isPerPerson ? `${selCount} × ${U.formatShortVND(it.amount || 0)} = <strong>${U.formatShortVND(effTotal)}</strong>` : (selCount > 0 ? `${U.formatShortVND((it.amount || 0) / selCount)}/người` : "")}</div>`}
                 <div class="chip-grid mt-1">
                   ${members.map((m) => {
                     const sel = (it.memberIds || []).includes(m.id);
@@ -727,7 +732,12 @@ window.BillModals = (function () {
             else draft.participants.push(id);
             updateDynamicAreas();
           } else if (act === "add-item") {
-            draft.items.push({ id: U.uid("item"), name: "", amount: 0, memberIds: [], perPerson: true });
+            draft.items.push({ id: U.uid("item"), name: "", amount: 0, memberIds: [], perPerson: null });
+            updateDynamicAreas();
+          } else if (act === "item-mode-set") {
+            const idx = Number(btn.dataset.idx);
+            draft.items[idx].perPerson = btn.dataset.val === "each";
+            syncSinglePayerAmount();
             updateDynamicAreas();
           } else if (act === "item-mode") {
             const idx = Number(btn.dataset.idx);
@@ -754,7 +764,7 @@ window.BillModals = (function () {
             const txt = document.getElementById("smart-paste-text")?.value || "";
             const parsed = U.parseBillItemsText(txt);
             if (parsed.length) {
-              draft.items = parsed.map((it) => ({ ...it, memberIds: [], perPerson: true }));
+              draft.items = parsed.map((it) => ({ ...it, memberIds: [], perPerson: null }));
               showSmartPaste = false;
               refreshSubtotalVisibility();
               syncSinglePayerAmount();
@@ -1008,7 +1018,12 @@ window.BillModals = (function () {
           window.BillApp.toast("Hãy nhập ít nhất 1 món có giá tiền > 0.");
           return;
         }
-        const missingWho = validItems.find((it) => it.perPerson && !(it.memberIds?.length));
+        const missingMode = validItems.find((it) => typeof it.perPerson !== "boolean");
+        if (missingMode) {
+          window.BillApp.toast(`⚠️ Hãy chọn "Chia đều món này" hoặc "Giữ đơn giá mỗi người" cho món "${missingMode.name || "chưa đặt tên"}".`);
+          return;
+        }
+        const missingWho = validItems.find((it) => it.perPerson === true && !(it.memberIds?.length));
         if (missingWho) {
           window.BillApp.toast(`Hãy chọn ít nhất 1 người cho món "${missingWho.name || "chưa đặt tên"}".`);
           return;
