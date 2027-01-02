@@ -1176,9 +1176,10 @@ window.BillModals = (function () {
       <div class="modal-body">
         <div class="form-group">
           <label class="form-label">Tên nhóm / Chuyến đi *</label>
-          <input class="input" id="grp-name" placeholder="VD: Kara 550, Ruby..." value="${U.escapeHTML(existingGroup?.name || "")}" />
+          <input class="input" id="grp-name" placeholder="VD: Thằng nào trả?" value="${U.escapeHTML(existingGroup?.name || "")}" />
           ${!isEdit ? `
             <div class="row-wrap mt-2" style="gap:6px;">
+              <button type="button" class="quick-pill" data-grp-preset="Thằng nào trả?" data-grp-emoji="🍻">🍻 Thằng nào trả?</button>
               <button type="button" class="quick-pill" data-grp-preset="Kara 550" data-grp-emoji="🎤">🎤 Kara 550</button>
               <button type="button" class="quick-pill" data-grp-preset="Ruby" data-grp-emoji="🎉">🎉 Ruby</button>
             </div>
