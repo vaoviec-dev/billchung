@@ -736,7 +736,11 @@ window.BillModals = (function () {
             updateDynamicAreas();
           } else if (act === "item-mode-set") {
             const idx = Number(btn.dataset.idx);
-            draft.items[idx].perPerson = btn.dataset.val === "each";
+            const isEach = btn.dataset.val === "each";
+            draft.items[idx].perPerson = isEach;
+            // Chia đều món này => mặc định chọn tất cả thành viên
+            // Giữ đơn giá mỗi người => bỏ chọn hết để tự chọn thủ công
+            draft.items[idx].memberIds = isEach ? [] : members.map((m) => m.id);
             syncSinglePayerAmount();
             updateDynamicAreas();
           } else if (act === "item-mode") {
