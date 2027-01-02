@@ -40,7 +40,10 @@ window.BillModals = (function () {
      ------------------------------------------------------------------------ */
   function openExpenseModal(group, existingExpense, summary, onSave, opts = {}) {
     const isEdit = Boolean(existingExpense) && !opts.isNew;
-    const members = group.members;
+    let activeGroup = group;
+    let activeSummary = summary;
+    let members = activeGroup.members;
+    const allGroups = window.BillApp?.getState?.()?.groups || [activeGroup];
     const myMember = window.BillStore?.getGroupMemberForCurrentUser?.(
       group,
       window.BillApp?.getState?.()?.currentUserName
@@ -109,10 +112,11 @@ window.BillModals = (function () {
       const opts = members
         .map((m) => `<option value="${m.id}" ${m.id === selectedId ? "selected" : ""}>${U.escapeHTML(m.name)}</option>`)
         .join("");
-      const fundOpt = group.fundEnabled
-        ? `<option value="${C.FUND_ID}" ${selectedId === C.FUND_ID ? "selected" : ""}>🏦 Quỹ chung (còn ${U.formatShortVND(summary?.fundBalance || 0)})</option>`
+      const fundOpt = activeGroup.fundEnabled
+        ? `<option value="${C.FUND_ID}" ${selectedId === C.FUND_ID ? "selected" : ""}>🏦 Quỹ chung (còn ${U.formatShortVND(activeSummary?.fundBalance || 0)})</option>`
         : "";
-      return placeholder + fundOpt + opts;
+      const addOpt = `<option value="__add_new__">＋ Thêm người trả mới...</option>`;
+      return placeholder + fundOpt + opts + addOpt;
     };
 
     function computeDraftTotalForeign() {
@@ -378,11 +382,10 @@ window.BillModals = (function () {
       if (!multiPayerMode) {
         const p = draft.payers[0];
         return `
-          <div class="row" style="gap:6px;">
+          <div class="row" style="gap:8px;">
             <select class="select flex-1" id="exp-single-payer">
               ${memberOptions(p.memberId)}
             </select>
-            <button type="button" class="btn btn-sm btn-soft" data-act="quick-add-mem" title="Thêm thành viên mới vào nhóm" style="padding:0 10px;">＋</button>
             <button type="button" class="btn btn-sm btn-soft" data-act="enable-multipayer">Nhiều người trả</button>
           </div>
         `;
@@ -532,6 +535,14 @@ window.BillModals = (function () {
         <button type="button" class="btn-icon" data-modal-close aria-label="Đóng">✕</button>
       </div>
       <div class="modal-body">
+        ${!isEdit && allGroups.length >= 1 ? `
+          <div class="form-group" style="margin-bottom:4px;">
+            <label class="form-label fs-xs">Nhóm lưu hóa đơn</label>
+            <select class="select" id="exp-target-group">
+              ${allGroups.map((g) => `<option value="${g.id}" ${g.id === activeGroup.id ? "selected" : ""}>${U.escapeHTML(g.emoji || "🧾")} ${U.escapeHTML(g.name)} (${(g.members || []).length} TV)</option>`).join("")}
+            </select>
+          </div>
+        ` : ""}
         ${existingExpense?._fromScan ? `
           <div class="validation-pill ok">
             <span>✨ Đã tự động điền món ăn, VAT &amp; giảm giá từ hóa đơn quét — bạn chỉ cần kiểm tra <strong>Ai đã trả</strong> và <strong>Ai chia từng món</strong>!</span>
@@ -676,10 +687,89 @@ window.BillModals = (function () {
       }
     }
 
+    function openQuickAddMemberPopup(onAdded) {
+      const existingNames = new Set(members.map((m) => U.removeDiacritics(m.name).toLowerCase().trim()));
+      const availContacts = (window.BillStore?.loadContacts?.() || []).filter((c) => !existingNames.has(U.removeDiacritics(c.name).toLowerCase().trim()));
+      const ov = document.createElement("div");
+      ov.style.cssText = "position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.58);display:flex;align-items:center;justify-content:center;padding:18px;";
+      ov.innerHTML = `
+        <div style="background:var(--bg-surface,#fff);color:var(--text-primary,#0f172a);border-radius:18px;max-width:340px;width:100%;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.28);">
+          <div class="row-between mb-2">
+            <strong style="font-size:1rem;">👤 Thêm thành viên mới</strong>
+            <button type="button" class="btn-icon" data-qam-close style="width:28px;height:28px;">✕</button>
+          </div>
+          <input class="input" id="qam-name" placeholder="Nhập tên (VD: Minh, Lan...)" style="margin-bottom:8px;" />
+          ${availContacts.length ? `
+            <div class="fs-xs text-muted mb-1">Hoặc chạm nhanh từ Danh bạ:</div>
+            <div class="row-wrap mb-3" style="gap:5px;">
+              ${availContacts.map((c) => `<button type="button" class="quick-pill" data-qam-ct="${U.escapeHTML(c.name)}">${c.bankCode && c.accountNo ? "🏦 " : ""}${U.escapeHTML(c.name)}</button>`).join("")}
+            </div>
+          ` : ""}
+          <button type="button" class="btn btn-primary w-full" id="qam-save">＋ Thêm vào nhóm</button>
+        </div>
+      `;
+      document.body.appendChild(ov);
+      const closeOv = () => ov.remove();
+      ov.querySelector("[data-qam-close]").onclick = closeOv;
+      ov.addEventListener("click", (e) => { if (e.target === ov) closeOv(); });
+      const addName = (rawName) => {
+        const nm = String(rawName || "").trim();
+        if (!nm) { window.BillApp?.toast?.("Vui lòng nhập tên thành viên."); return; }
+        if (members.some((m) => U.removeDiacritics(m.name).toLowerCase().trim() === U.removeDiacritics(nm).toLowerCase().trim())) {
+          window.BillApp?.toast?.(`"${nm}" đã có trong nhóm rồi.`);
+          return;
+        }
+        const ct = window.BillStore?.findContactByName?.(nm);
+        const newMem = {
+          id: U.uid("m"),
+          name: ct?.name || nm,
+          color: ct?.color || U.AVATAR_COLORS[members.length % U.AVATAR_COLORS.length],
+          bankCode: ct?.bankCode || "",
+          accountNo: ct?.accountNo || "",
+          accountName: ct?.accountName || "",
+        };
+        if (ct?.avatarEmoji) newMem.avatarEmoji = ct.avatarEmoji;
+        if (ct?.avatarImage && String(ct.avatarImage).startsWith("data:image/")) newMem.avatarImage = ct.avatarImage;
+        members.push(newMem);
+        if (!draft.participants.includes(newMem.id)) draft.participants.push(newMem.id);
+        draft.splitData[newMem.id] = draft.splitType === "exact" ? 0 : 1;
+        closeOv();
+        if (onAdded) onAdded(newMem);
+        updateDynamicAreas();
+        window.BillApp?.toast?.(`Đã thêm "${newMem.name}" vào nhóm ✓`);
+      };
+      ov.querySelector("#qam-save").onclick = () => addName(ov.querySelector("#qam-name")?.value);
+      ov.querySelectorAll("[data-qam-ct]").forEach((b) => { b.onclick = () => addName(b.dataset.qamCt); });
+      ov.querySelector("#qam-name")?.addEventListener("keydown", (e) => { if (e.key === "Enter") addName(e.target.value); });
+      setTimeout(() => ov.querySelector("#qam-name")?.focus(), 50);
+    }
+
+    document.getElementById("exp-target-group")?.addEventListener("change", (e) => {
+      const nextGrp = allGroups.find((g) => g.id === e.target.value);
+      if (!nextGrp) return;
+      activeGroup = nextGrp;
+      activeSummary = C.computeGroupSummary(nextGrp);
+      members = nextGrp.members;
+      draft.payers = [{ memberId: "", amount: computeDraftTotalVND() }];
+      draft.participants = members.map((m) => m.id);
+      draft.splitData = Object.fromEntries(members.map((m) => [m.id, draft.splitType === "exact" ? 0 : 1]));
+      draft.items = (draft.items || []).map((it) => ({ ...it, memberIds: [] }));
+      multiPayerMode = false;
+      updateDynamicAreas();
+      window.BillApp?.toast?.(`Đã chuyển sang nhóm "${nextGrp.name}"`);
+    });
+
     function bindDynamicEvents() {
       const singlePayer = document.getElementById("exp-single-payer");
       if (singlePayer) {
         singlePayer.addEventListener("change", (e) => {
+          if (e.target.value === "__add_new__") {
+            e.target.value = draft.payers[0]?.memberId || "";
+            openQuickAddMemberPopup((newMem) => {
+              draft.payers = [{ memberId: newMem.id, amount: computeDraftTotalVND() }];
+            });
+            return;
+          }
           draft.payers = [{ memberId: e.target.value, amount: computeDraftTotalVND() }];
           updatePreviewOnly();
         });
@@ -690,7 +780,13 @@ window.BillModals = (function () {
           const idx = Number(e.target.dataset.idx);
           const f = e.target.dataset.payerField;
           if (f === "amount") draft.payers[idx].amount = U.parseAmount(e.target.value);
-          else draft.payers[idx].memberId = e.target.value;
+          else if (e.target.value === "__add_new__") {
+            e.target.value = draft.payers[idx]?.memberId || "";
+            openQuickAddMemberPopup((newMem) => {
+              draft.payers[idx].memberId = newMem.id;
+            });
+            return;
+          } else draft.payers[idx].memberId = e.target.value;
           updatePreviewOnly();
         };
         el.addEventListener("input", handler);
@@ -701,59 +797,7 @@ window.BillModals = (function () {
         btn.onclick = () => {
           const act = btn.dataset.act;
           if (act === "quick-add-mem") {
-            const existingNames = new Set(members.map((m) => U.removeDiacritics(m.name).toLowerCase().trim()));
-            const availContacts = (window.BillStore?.loadContacts?.() || []).filter((c) => !existingNames.has(U.removeDiacritics(c.name).toLowerCase().trim()));
-            const ov = document.createElement("div");
-            ov.style.cssText = "position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.58);display:flex;align-items:center;justify-content:center;padding:18px;";
-            ov.innerHTML = `
-              <div style="background:var(--bg-surface,#fff);color:var(--text-primary,#0f172a);border-radius:18px;max-width:340px;width:100%;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.28);">
-                <div class="row-between mb-2">
-                  <strong style="font-size:1rem;">👤 Thêm thành viên mới</strong>
-                  <button type="button" class="btn-icon" data-qam-close style="width:28px;height:28px;">✕</button>
-                </div>
-                <input class="input" id="qam-name" placeholder="Nhập tên (VD: Minh, Lan...)" style="margin-bottom:8px;" />
-                ${availContacts.length ? `
-                  <div class="fs-xs text-muted mb-1">Hoặc chạm nhanh từ Danh bạ:</div>
-                  <div class="row-wrap mb-3" style="gap:5px;">
-                    ${availContacts.map((c) => `<button type="button" class="quick-pill" data-qam-ct="${U.escapeHTML(c.name)}">${c.bankCode && c.accountNo ? "🏦 " : ""}${U.escapeHTML(c.name)}</button>`).join("")}
-                  </div>
-                ` : ""}
-                <button type="button" class="btn btn-primary w-full" id="qam-save">＋ Thêm vào nhóm</button>
-              </div>
-            `;
-            document.body.appendChild(ov);
-            const closeOv = () => ov.remove();
-            ov.querySelector("[data-qam-close]").onclick = closeOv;
-            ov.addEventListener("click", (e) => { if (e.target === ov) closeOv(); });
-            const addName = (rawName) => {
-              const nm = String(rawName || "").trim();
-              if (!nm) { window.BillApp?.toast?.("Vui lòng nhập tên thành viên."); return; }
-              if (members.some((m) => U.removeDiacritics(m.name).toLowerCase().trim() === U.removeDiacritics(nm).toLowerCase().trim())) {
-                window.BillApp?.toast?.(`"${nm}" đã có trong nhóm rồi.`);
-                return;
-              }
-              const ct = window.BillStore?.findContactByName?.(nm);
-              const newMem = {
-                id: U.uid("m"),
-                name: ct?.name || nm,
-                color: ct?.color || U.AVATAR_COLORS[members.length % U.AVATAR_COLORS.length],
-                bankCode: ct?.bankCode || "",
-                accountNo: ct?.accountNo || "",
-                accountName: ct?.accountName || "",
-              };
-              if (ct?.avatarEmoji) newMem.avatarEmoji = ct.avatarEmoji;
-              if (ct?.avatarImage && String(ct.avatarImage).startsWith("data:image/")) newMem.avatarImage = ct.avatarImage;
-              members.push(newMem);
-              if (!draft.participants.includes(newMem.id)) draft.participants.push(newMem.id);
-              draft.splitData[newMem.id] = draft.splitType === "exact" ? 0 : 1;
-              closeOv();
-              updateDynamicAreas();
-              window.BillApp?.toast?.(`Đã thêm "${newMem.name}" vào nhóm ✓`);
-            };
-            ov.querySelector("#qam-save").onclick = () => addName(ov.querySelector("#qam-name")?.value);
-            ov.querySelectorAll("[data-qam-ct]").forEach((b) => { b.onclick = () => addName(b.dataset.qamCt); });
-            ov.querySelector("#qam-name")?.addEventListener("keydown", (e) => { if (e.key === "Enter") addName(e.target.value); });
-            setTimeout(() => ov.querySelector("#qam-name")?.focus(), 50);
+            openQuickAddMemberPopup();
           } else if (act === "enable-multipayer") {
             multiPayerMode = true;
             const totalVND = computeDraftTotalVND();
@@ -1153,7 +1197,7 @@ window.BillModals = (function () {
         : (Number(draft.subtotal) || 0);
       if (!isEdit) draft.createdAt = Date.now();
 
-      onSave(draft, isEdit);
+      onSave(draft, isEdit, activeGroup);
       close();
     });
 

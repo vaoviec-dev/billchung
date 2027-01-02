@@ -558,24 +558,25 @@ window.BillApp = (function () {
       return;
     }
     const summary = C.computeGroupSummary(group);
-    M.openExpenseModal(group, null, summary, (draft) => {
-      group.expenses.unshift(draft);
+    M.openExpenseModal(group, null, summary, (draft, _isEdit, targetGroup) => {
+      const dest = targetGroup || group;
+      dest.expenses.unshift(draft);
       const cat = U.getCategory(draft.category);
-      S.logActivity(group, cat.emoji, `Thêm hóa đơn "${draft.title}" (${U.formatVND(draft.totalVND)})`);
+      S.logActivity(dest, cat.emoji, `Thêm hóa đơn "${draft.title}" (${U.formatVND(draft.totalVND)})`);
       state.activeView = "group";
-      state.activeGroupId = group.id;
+      state.activeGroupId = dest.id;
       state.activeTab = "expenses";
       persist();
       render();
-      toast(`Đã thêm "${draft.title}" (${U.formatVND(draft.totalVND)}) ✓`);
-      const rCode = window.BillCloud?.getRoomCode?.(group.id);
+      toast(`Đã thêm "${draft.title}" vào "${dest.name}" (${U.formatVND(draft.totalVND)}) ✓`);
+      const rCode = window.BillCloud?.getRoomCode?.(dest.id);
       if (rCode) {
-        const payerNames = (draft.payers || []).map((p) => group.members.find((m) => m.id === p.memberId)?.name).filter(Boolean).join(", ") || "Thành viên";
+        const payerNames = (draft.payers || []).map((p) => dest.members.find((m) => m.id === p.memberId)?.name).filter(Boolean).join(", ") || "Thành viên";
         window.BillCloud.sendRoomPush?.({
           roomCode: rCode,
           title: `🧾 Bill mới: ${draft.title}`,
-          body: `[${group.name}] ${payerNames} vừa thêm ${U.formatVND(draft.totalVND)}. Chạm để xem!`,
-          tag: `${group.id}:exp:${draft.id}`,
+          body: `[${dest.name}] ${payerNames} vừa thêm ${U.formatVND(draft.totalVND)}. Chạm để xem!`,
+          tag: `${dest.id}:exp:${draft.id}`,
         });
       }
     });

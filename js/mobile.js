@@ -461,27 +461,29 @@
     }
     const summary = C.computeGroupSummary(group);
     const opts = presetExpense ? { isNew: true } : {};
-    M.openExpenseModal(group, presetExpense, summary, (saved, isEdit) => {
+    M.openExpenseModal(group, presetExpense, summary, (saved, isEdit, targetGroup) => {
+      const grp = targetGroup || group;
       S.snapshot(state);
       if (isEdit) {
-        const idx = group.expenses.findIndex((e) => e.id === saved.id);
-        if (idx >= 0) group.expenses[idx] = saved;
-        S.logActivity(group, "✏️", `Sửa bill "${saved.title}" (${U.formatVND(saved.totalVND)})`);
+        const idx = grp.expenses.findIndex((e) => e.id === saved.id);
+        if (idx >= 0) grp.expenses[idx] = saved;
+        S.logActivity(grp, "✏️", `Sửa bill "${saved.title}" (${U.formatVND(saved.totalVND)})`);
         toast("Đã cập nhật hóa đơn.");
       } else {
-        group.expenses.unshift(saved);
-        S.logActivity(group, U.getCategory(saved.category).emoji, `Thêm bill "${saved.title}" (${U.formatVND(saved.totalVND)})`);
+        grp.expenses.unshift(saved);
+        state.activeGroupId = grp.id;
+        S.logActivity(grp, U.getCategory(saved.category).emoji, `Thêm bill "${saved.title}" (${U.formatVND(saved.totalVND)})`);
         ui.tab = "bills";
         ui.subview = null;
-        toast("Đã thêm hóa đơn!");
-        const rCode = window.BillCloud?.getRoomCode?.(group.id);
+        toast(`Đã thêm hóa đơn vào "${grp.name}"!`);
+        const rCode = window.BillCloud?.getRoomCode?.(grp.id);
         if (rCode) {
-          const payerNames = (saved.payers || []).map((p) => group.members.find((m) => m.id === p.memberId)?.name).filter(Boolean).join(", ") || "Thành viên";
+          const payerNames = (saved.payers || []).map((p) => grp.members.find((m) => m.id === p.memberId)?.name).filter(Boolean).join(", ") || "Thành viên";
           window.BillCloud.sendRoomPush?.({
             roomCode: rCode,
             title: `🧾 Bill mới: ${saved.title}`,
-            body: `[${group.name}] ${payerNames} vừa thêm ${U.formatVND(saved.totalVND)}. Chạm để xem!`,
-            tag: `${group.id}:exp:${saved.id}`,
+            body: `[${grp.name}] ${payerNames} vừa thêm ${U.formatVND(saved.totalVND)}. Chạm để xem!`,
+            tag: `${grp.id}:exp:${saved.id}`,
           });
         }
       }
@@ -1589,24 +1591,26 @@
       if (!window.BillScanner) { toast("Bộ quét bill chưa sẵn sàng."); return; }
       window.BillScanner.openScanModal(grp, (prefill) => {
         const summary = C.computeGroupSummary(grp);
-        M.openExpenseModal(grp, prefill, summary, (saved) => {
+        M.openExpenseModal(grp, prefill, summary, (saved, _isEdit, targetGroup) => {
+          const dest = targetGroup || grp;
           delete saved._fromScan;
           S.snapshot(state);
-          grp.expenses.unshift(saved);
-          S.logActivity(grp, "📷", `Quét bill "${saved.title}" (${U.formatVND(saved.totalVND)})`);
+          dest.expenses.unshift(saved);
+          state.activeGroupId = dest.id;
+          S.logActivity(dest, "📷", `Quét bill "${saved.title}" (${U.formatVND(saved.totalVND)})`);
           ui.tab = "bills";
           ui.subview = null;
           persist();
           render();
-          toast(`Đã thêm bill quét "${saved.title}" ✓`, { onUndo: undoLastAction });
-          const rCode = window.BillCloud?.getRoomCode?.(grp.id);
+          toast(`Đã thêm bill quét "${saved.title}" vào "${dest.name}" ✓`, { onUndo: undoLastAction });
+          const rCode = window.BillCloud?.getRoomCode?.(dest.id);
           if (rCode) {
-            const payerNames = (saved.payers || []).map((p) => grp.members.find((m) => m.id === p.memberId)?.name).filter(Boolean).join(", ") || "Thành viên";
+            const payerNames = (saved.payers || []).map((p) => dest.members.find((m) => m.id === p.memberId)?.name).filter(Boolean).join(", ") || "Thành viên";
             window.BillCloud.sendRoomPush?.({
               roomCode: rCode,
               title: `🧾 Bill mới: ${saved.title}`,
-              body: `[${grp.name}] ${payerNames} vừa quét thêm ${U.formatVND(saved.totalVND)}. Chạm để xem!`,
-              tag: `${grp.id}:exp:${saved.id}`,
+              body: `[${dest.name}] ${payerNames} vừa quét thêm ${U.formatVND(saved.totalVND)}. Chạm để xem!`,
+              tag: `${dest.id}:exp:${saved.id}`,
             });
           }
         }, { isNew: true });
