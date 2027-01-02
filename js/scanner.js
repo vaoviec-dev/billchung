@@ -698,7 +698,7 @@ Cảm ơn quý khách & hẹn gặp lại!`;
                       <div class="row" style="gap:6px;">
                         <input class="input flex-1" style="height:36px;" data-sc-name="${idx}" value="${U.escapeHTML(it.name)}" placeholder="Tên món" />
                         <input class="input" style="height:36px;width:58px;text-align:center;" type="number" min="1" step="1" data-sc-qty="${idx}" value="${it.qty || 1}" title="Số lượng" aria-label="Số lượng" />
-                        <input class="input money" style="height:36px;width:116px;text-align:right;" inputmode="numeric" data-sc-amt="${idx}" value="${it.amount || ""}" placeholder="Thành tiền" />
+                        <input class="input money" style="height:36px;width:124px;text-align:right;" inputmode="text" autocapitalize="off" autocorrect="off" data-sc-amt="${idx}" value="${it.amount || ""}" placeholder="VD: 50k, 1tr" />
                         <button type="button" class="btn-icon" style="width:32px;height:32px;flex-shrink:0;" data-sc-del="${idx}" title="Xóa dòng">✕</button>
                       </div>
                     `).join("")}
@@ -711,7 +711,7 @@ Cảm ơn quý khách & hẹn gặp lại!`;
                       <div class="fs-xs fw-700 text-muted">TỔNG TIỀN CỦA BILL</div>
                       <div class="fs-xs text-muted mt-1">Tổng các món: <strong class="money" id="sc-est-total">${U.formatVND(estTotal)}</strong></div>
                     </div>
-                    <input class="input money" id="sc-printed-total" inputmode="numeric" value="${result.printedTotal || estTotal || ""}" placeholder="Tổng tiền bill" style="height:40px;width:155px;text-align:right;font-weight:800;font-size:1.05rem;color:var(--color-primary-700);" />
+                    <input class="input money" id="sc-printed-total" inputmode="text" autocapitalize="off" autocorrect="off" value="${result.printedTotal || estTotal || ""}" placeholder="VD: 450k, 1.5tr" style="height:40px;width:160px;text-align:right;font-weight:800;font-size:1.05rem;color:var(--color-primary-700);" />
                   </div>
                   <div class="fs-xs mt-2 ${diff <= 0 ? "text-pos" : "text-warn"}" id="sc-diff-msg">
                     ${diff <= 0

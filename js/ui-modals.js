@@ -196,7 +196,7 @@ window.BillModals = (function () {
               <div class="item-card" data-item-idx="${idx}">
                 <div class="row" style="gap:8px;">
                   <input class="input flex-1" style="height:36px;" data-item-field="name" data-idx="${idx}" placeholder="Tên món (VD: Phở, Bia...)" value="${U.escapeHTML(it.name)}" />
-                  <input class="input money" style="height:36px;width:120px;text-align:right;" inputmode="numeric" data-item-field="amount" data-idx="${idx}" placeholder="Đơn giá" value="${it.amount ? it.amount : ""}" />
+                  <input class="input money" style="height:36px;width:128px;text-align:right;" inputmode="text" autocapitalize="off" autocorrect="off" data-item-field="amount" data-idx="${idx}" placeholder="VD: 50k, 1.5tr" value="${it.amount ? it.amount : ""}" />
                   ${draft.items.length > 1 ? `<button type="button" class="btn-icon" style="width:32px;height:32px;" data-act="del-item" data-idx="${idx}" title="Xóa món">✕</button>` : ""}
                 </div>
                 <div class="row mt-2" style="gap:8px;">
@@ -228,7 +228,7 @@ window.BillModals = (function () {
               <div class="card mt-2" style="padding:10px 12px;background:var(--bg-surface-muted);margin-bottom:0;">
                 <div class="row-between" style="gap:8px;flex-wrap:wrap;">
                   <label class="fs-xs fw-700 text-muted" for="itemized-target-total" style="margin:0;">Tổng hóa đơn cần khớp (để kiểm tra):</label>
-                  <input class="input money" id="itemized-target-total" inputmode="numeric" style="height:32px;width:135px;text-align:right;" placeholder="Nhập tổng bill" value="${itemizedTargetTotal || ""}" />
+                  <input class="input money" id="itemized-target-total" inputmode="text" autocapitalize="off" autocorrect="off" style="height:32px;width:140px;text-align:right;" placeholder="VD: 450k, 1.5tr" value="${itemizedTargetTotal || ""}" />
                 </div>
                 ${itemizedTargetTotal > 0 ? `
                   <div class="validation-pill mt-2 ${Math.abs(diff) <= 1 ? "ok" : "err"}" id="itemized-validation-pill">
@@ -256,7 +256,7 @@ window.BillModals = (function () {
                   ${U.renderAvatarHTML(m, { sizeClass: "avatar-sm", extraStyle: "border:none;" })}
                   <span class="fw-700 fs-sm">${U.escapeHTML(m.name)}</span>
                 </div>
-                <input class="input money" style="height:36px;text-align:right;" inputmode="numeric" data-split-field="exact" data-id="${m.id}" value="${draft.splitData[m.id] || ""}" placeholder="0" />
+                <input class="input money" style="height:36px;text-align:right;" inputmode="text" autocapitalize="off" autocorrect="off" data-split-field="exact" data-id="${m.id}" value="${draft.splitData[m.id] || ""}" placeholder="VD: 50k" />
                 <span class="fs-xs text-muted">${U.CURRENCIES[draft.currency]?.symbol || "₫"}</span>
               </div>
             `).join("")}
@@ -381,7 +381,7 @@ window.BillModals = (function () {
               <select class="select flex-1" style="height:38px;" data-payer-field="memberId" data-idx="${idx}">
                 ${memberOptions(p.memberId)}
               </select>
-              <input class="input money" style="height:38px;width:150px;text-align:right;" inputmode="numeric" data-payer-field="amount" data-idx="${idx}" placeholder="Số tiền (VND)" value="${p.amount || ""}" />
+              <input class="input money" style="height:38px;width:155px;text-align:right;" inputmode="text" autocapitalize="off" autocorrect="off" data-payer-field="amount" data-idx="${idx}" placeholder="VD: 200k, 1.2tr" value="${p.amount || ""}" />
               ${draft.payers.length > 1 ? `<button type="button" class="btn-icon" style="width:32px;height:32px;" data-act="del-payer" data-idx="${idx}">✕</button>` : ""}
             </div>
           `).join("")}
@@ -585,11 +585,11 @@ window.BillModals = (function () {
             </div>
             <div class="form-group">
               <label class="form-label fs-xs">Tip / Phí thêm</label>
-              <input class="input money" id="exp-extra-amt" inputmode="numeric" placeholder="0" value="${draft.extraAmount || ""}" />
+              <input class="input money" id="exp-extra-amt" inputmode="text" autocapitalize="off" autocorrect="off" placeholder="VD: 30k" value="${draft.extraAmount || ""}" />
             </div>
             <div class="form-group">
               <label class="form-label fs-xs">Giảm giá / Voucher (−)</label>
-              <input class="input money" id="exp-discount" inputmode="numeric" placeholder="0" value="${draft.discountAmount || ""}" />
+              <input class="input money" id="exp-discount" inputmode="text" autocapitalize="off" autocorrect="off" placeholder="VD: 50k" value="${draft.discountAmount || ""}" />
             </div>
           </div>
         </div>

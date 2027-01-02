@@ -199,9 +199,9 @@ window.BillUtils = (function () {
       const tail = match[2] ? parseFloat("0." + match[2]) : 0;
       return Math.round((base + tail) * 1_000_000);
     }
-    match = raw.match(/^([\d.,]+)\s*(m|trieu)$/);
+    match = raw.match(/^([\d.,]+)\s*(m|trieu|cu)$/);
     if (match) return Math.round(parseScaledNumber(match[1]) * 1_000_000);
-    match = raw.match(/^([\d.,]+)\s*(k|nghin|ngan)$/);
+    match = raw.match(/^([\d.,]+)\s*(k|n|ng|nghin|ngan)$/);
     if (match) return Math.round(parseScaledNumber(match[1]) * 1_000);
     const info = CURRENCIES[currency];
     if (info && info.decimals > 0) {
