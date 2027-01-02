@@ -2125,3 +2125,17 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Disable text selection & iOS long-press callout everywhere in the app (except form inputs) */
+html, body, body * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+
+input, textarea, [contenteditable="true"] {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
+}
