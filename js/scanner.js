@@ -718,14 +718,9 @@ Cảm ơn quý khách & hẹn gặp lại!`;
       try {
         imageDataUrl = await U.compressImageFile(file, 1400, 0.85);
         render();
-        // Scan FIRST so mobile browsers never interrupt OCR with a download sheet
+        // Skip auto-download so iOS Safari never pops up the full-screen file preview sheet.
+        // Users can still save manually via the "💾 Lưu ảnh bill" button if needed.
         await runScan();
-        // Non-blocking auto-save to device right after scan completes
-        setTimeout(() => {
-          if (downloadScanFile(file, imageDataUrl, savedFileName)) {
-            window.BillApp.toast(`💾 Đã lưu ảnh ${savedFileName} về thiết bị`);
-          }
-        }, 250);
       } catch {
         errorMsg = "Không đọc được ảnh này. Hãy thử chụp lại hoặc chọn ảnh JPG/PNG từ thư viện.";
         render();
