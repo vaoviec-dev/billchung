@@ -1231,67 +1231,22 @@ window.BillApp = (function () {
     };
 
     document.getElementById("dash-hero-notif")?.addEventListener("click", () => {
-      M.openNotificationsModal(state.groups, {
-        activeGroupId: state.activeGroupId,
-        currentUserName: state.currentUserName,
-        onConfirm: (gid, sid) => {
-          const g = state.groups.find((x) => x.id === gid);
-          const st = g?.settlements?.find((x) => x.id === sid);
-          if (!g || !st) return;
-          const mMap = {}; g.members.forEach((m) => { mMap[m.id] = m; });
-          const fm = mMap[st.from]?.name || "?", tm = mMap[st.to]?.name || "?";
-          S.snapshot(state);
-          st.status = "confirmed";
-          st.note = "Chủ nợ đã xác nhận đã nhận tiền";
-          st.confirmedAt = Date.now();
-          S.logActivity(g, "✅", `${tm} đã xác nhận nhận ${U.formatVND(st.amount)} từ ${fm}`);
-          persist(); render();
-          toast(`✅ Đã xác nhận nhận tiền — đã xóa nợ ${fm} → ${tm}!`, { undo: true });
-        },
-        onReject: (gid, sid) => {
-          const g = state.groups.find((x) => x.id === gid);
-          const idx = g?.settlements?.findIndex((x) => x.id === sid) ?? -1;
-          if (!g || idx < 0) return;
-          const st = g.settlements[idx];
-          const mMap = {}; g.members.forEach((m) => { mMap[m.id] = m; });
-          const fm = mMap[st.from]?.name || "?", tm = mMap[st.to]?.name || "?";
-          S.snapshot(state);
-          g.settlements.splice(idx, 1);
-          S.logActivity(g, "↩", `${tm} báo chưa nhận được ${U.formatVND(st.amount)} từ ${fm}`);
-          persist(); render();
-          toast(`↩ Đã từ chối — ${fm} có thể kiểm tra và báo lại.`);
-        },
-        onReportPaid: (gid, fromId, toId, amt) => {
-          const g = state.groups.find((x) => x.id === gid);
-          if (!g) return;
-          const dup = (g.settlements || []).find((s) => s.status === "pending_confirm" && s.from === fromId && s.to === toId);
-          if (dup) { toast("Đã gửi thông báo 1 lần rồi — đang chờ xác nhận."); return; }
-          const mMap = {}; g.members.forEach((m) => { mMap[m.id] = m; });
-          const fm = mMap[fromId]?.name || "?", tm = mMap[toId]?.name || "?";
-          S.snapshot(state);
-          g.settlements = g.settlements || [];
-          g.settlements.unshift({
-            id: U.uid("st"), from: fromId, to: toId, amount: amt,
-            method: "VietQR", date: U.todayISO(), status: "pending_confirm",
-            note: "Đã gửi thông báo 1 lần — chờ chủ nợ xác nhận",
-            notifiedAt: Date.now(), notifiedCount: 1, createdAt: Date.now(),
-          });
-          S.logActivity(g, "⏳", `${fm} báo đã trả ${U.formatVND(amt)} cho ${tm} (chờ xác nhận)`);
-          persist(); render();
-          toast(`⏳ Đã gửi thông báo 1 lần cho ${tm}!`);
-        },
-        onOpenVietQR: (gid, fromId, toId, amt) => {
-          const g = state.groups.find((x) => x.id === gid);
-          if (!g) return;
-          M.openSettleModal(g, { from: fromId, to: toId, amount: amt, originalAmount: amt }, (st) => {
-            S.snapshot(state);
-            g.settlements = g.settlements || [];
-            g.settlements.unshift(st);
-            persist(); render();
-            toast("Đã ghi nhận thanh toán ✓");
-          }, (payee) => openMemberEditor(g, payee));
-        },
-      });
+      const pending = M.getPendingNotifications ? M.getPendingNotifications(state.groups, state.currentUserName) : [];
+      if (!state.groups.length) {
+        toast("Chưa có nhóm chi tiêu nào.");
+        return;
+      }
+      const targetGroupId = (pending.length > 0 && pending[0].group)
+        ? pending[0].group.id
+        : (state.activeGroupId || state.groups[0].id);
+      navigate("group", targetGroupId, "debts");
+      setTimeout(() => {
+        const sec = document.getElementById("settlements-list-wrap");
+        if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 80);
+      toast(pending.length > 0
+        ? `🔔 Có ${pending.length} khoản chờ bạn xác nhận đã nhận tiền!`
+        : "Chưa có thông báo mới — đang mở Lịch sử đã thanh toán.");
     });
     document.getElementById("dash-hero-quick")?.addEventListener("click", () => navigate("quick-split"));
     document.getElementById("dash-hero-new")?.addEventListener("click", openCreateGroup);
